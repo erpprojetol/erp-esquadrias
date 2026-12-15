@@ -652,3 +652,18 @@ input.direita { text-align: right; }
 .senha-escolha { display: grid; gap: 0.5rem; }
 .mensagem-acesso { background: var(--fundo); border: 1px solid var(--borda); border-radius: var(--raio-p); padding: 0.75rem; font-size: 0.86rem; white-space: pre-wrap; margin: 0.5rem 0; }
 @media print { html, body, #root, .layout, .conteudo { background: #fff !important; } }
+
+/* Celular: barra superior com menu recolhível */
+.topo-movel { display: none; }
+@media (max-width: 860px) {
+  .topo-movel { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 45; background: var(--painel); border-bottom: 1px solid var(--borda); padding: 0.45rem 0.6rem; }
+  .topo-movel img { height: 30px; display: block; }
+  .topo-movel button.icone { color: var(--texto); padding: 0.45rem; }
+  .menu { display: none; }
+  .menu.aberto { display: flex; position: fixed; inset: 49px 0 0 0; height: auto; z-index: 44; overflow-y: auto; box-shadow: var(--sombra-alta); }
+  .menu.aberto .marca { display: none; }
+  .conteudo { min-width: 0; }
+  .tabela { display: block; overflow-x: auto; }
+  .barra-ferramentas { flex-wrap: wrap; }
+  .grade-kpi { grid-template-columns: 1fr !important; }
+}

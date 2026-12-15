@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import {
   AppWindow, ArrowDownLeft, ArrowUpRight, ChartColumn, ChevronsUpDown, Columns3, FileText, Keyboard, Landmark, Layers,
-  LayoutDashboard, LogOut, Coins, GraduationCap, UserPlus, KeyRound, Search, Settings, TrendingUp, Users, Wallet,
+  LayoutDashboard, LogOut, Coins, Menu, X, GraduationCap, UserPlus, KeyRound, Search, Settings, TrendingUp, Users, Wallet,
 } from 'lucide-react';
 import { api, type Eu } from './api';
 import { Login, type ModoLogin } from './paginas/Login';
@@ -111,13 +111,14 @@ function Casca({ aoSair }: { aoSair: () => void }) {
   const [ajuda, setAjuda] = useState(false);
   const [tutorial, setTutorial] = useState(!!eu.mostrar_tutorial);
   const [menuUsuario, setMenuUsuario] = useState(false);
+  const [menuMovel, setMenuMovel] = useState(false);
   const local = useLocation();
   const refUsuario = useRef<HTMLDivElement>(null);
   const abrirPaleta = useCallback(() => setPaleta(true), []);
   const abrirAjuda = useCallback(() => setAjuda(true), []);
   useAtalhos(abrirPaleta, abrirAjuda);
 
-  useEffect(() => setMenuUsuario(false), [local.pathname]);
+  useEffect(() => { setMenuUsuario(false); setMenuMovel(false); }, [local.pathname, local.search]);
   useEffect(() => {
     if (!menuUsuario) return;
     const fora = (e: MouseEvent) => !refUsuario.current?.contains(e.target as Node) && setMenuUsuario(false);
@@ -131,7 +132,14 @@ function Casca({ aoSair }: { aoSair: () => void }) {
 
   return (
     <div className="layout">
-      <aside className="menu nao-imprimir">
+      <header className="topo-movel nao-imprimir">
+        <button className="icone" onClick={() => setMenuMovel(!menuMovel)} aria-label={menuMovel ? 'Fechar menu' : 'Abrir menu'} aria-expanded={menuMovel}>
+          {menuMovel ? <X size={22} /> : <Menu size={22} />}
+        </button>
+        <NavLink to="/" end><img src="/marca/logo-projetol-escuro.svg" alt="Projetol — início" /></NavLink>
+        <button className="icone" onClick={abrirPaleta} aria-label="Buscar"><Search size={20} /></button>
+      </header>
+      <aside className={`menu nao-imprimir ${menuMovel ? 'aberto' : ''}`}>
         <NavLink to="/" className="marca" end>
           <img src="/marca/logo-projetol-escuro.svg" alt="Projetol — início" />
         </NavLink>

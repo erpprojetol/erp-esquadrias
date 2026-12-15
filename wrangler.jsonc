@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "erp-esquadrias",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // Sem URLs de preview públicas por versão.
+  "preview_urls": false,
+
+  // Frontend (React) servido como SPA; somente /api/* passa pelo Worker.
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "erp-esquadrias",
+      // Substitua pelo ID gerado em: npx wrangler d1 create erp-esquadrias
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Variáveis NÃO secretas. Preencha após configurar o Cloudflare Access (veja README).
+  "vars": {
+    "AMBIENTE": "producao",
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": "",
+    "ADMIN_EMAIL": ""
+  }
+}

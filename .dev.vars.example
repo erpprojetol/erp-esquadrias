@@ -1,0 +1,5 @@
+# Copie para .dev.vars (este arquivo NÃO vai para o GitHub) e ajuste.
+# Só funciona acessando por localhost: em produção o login do Cloudflare Access é obrigatório.
+AMBIENTE=desenvolvimento
+DEV_EMAIL=voce@suaempresa.com.br
+ADMIN_EMAIL=voce@suaempresa.com.br

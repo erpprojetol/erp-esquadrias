@@ -1,0 +1,54 @@
+import { Hono } from 'hono';
+import { secureHeaders } from 'hono/secure-headers';
+import { z, ZodError } from 'zod';
+import type { AppEnv } from './tipos';
+import { ErroAcesso, exigirLogin, origemValida } from './autenticacao';
+import { PERFIS, permissoesDe } from './permissoes';
+import { rotasUsuarios } from './rotas/usuarios';
+import { rotasAuditoria } from './rotas/auditoria';
+
+z.config(z.locales.ptBR()); // mensagens de validação em português
+
+const api = new Hono<AppEnv>().basePath('/api');
+
+api.use(secureHeaders());
+api.use(async (c, next) => {
+  await next();
+  c.header('Cache-Control', 'no-store'); // dados do ERP nunca ficam em cache
+});
+
+// Público: só diz se o serviço está no ar, sem nenhum dado.
+api.get('/saude', (c) => c.json({ ok: true }));
+
+api.use(async (c, next) => {
+  if (!origemValida(c.req.raw)) throw new ErroAcesso(403, 'Origem da requisição não permitida.');
+  await next();
+});
+api.use(exigirLogin);
+
+api.get('/eu', (c) => {
+  const u = c.get('usuario');
+  return c.json({
+    usuario: { id: u.id, email: u.email, nome: u.nome, perfil: u.perfil },
+    perfilRotulo: PERFIS[u.perfil].rotulo,
+    permissoes: permissoesDe(u.perfil),
+  });
+});
+
+api.route('/usuarios', rotasUsuarios);
+api.route('/auditoria', rotasAuditoria);
+
+api.notFound((c) => c.json({ erro: 'Rota não encontrada.' }, 404));
+
+api.onError((err, c) => {
+  if (err instanceof ErroAcesso) return c.json({ erro: err.message }, err.status);
+  if (err instanceof ZodError) {
+    return c.json({ erro: 'Dados inválidos.', detalhes: err.issues.map((i) => ({ campo: i.path.join('.'), mensagem: i.message })) }, 400);
+  }
+  if (err instanceof SyntaxError) return c.json({ erro: 'JSON inválido.' }, 400);
+  console.error(err);
+  // Nunca expor detalhes internos ao navegador.
+  return c.json({ erro: 'Erro interno. Tente novamente.' }, 500);
+});
+
+export default api;

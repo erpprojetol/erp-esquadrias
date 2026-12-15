@@ -1,0 +1,70 @@
+:root {
+  --fundo: #f5f6f8;
+  --painel: #ffffff;
+  --texto: #1d2430;
+  --suave: #667085;
+  --borda: #e3e6eb;
+  --primaria: #1f5fa8;
+  --primaria-escura: #174a84;
+  --ok: #e8f5ec;
+  --erro: #fdecec;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--texto);
+  background: var(--fundo);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1 { font-size: 1.6rem; margin: 0 0 0.25rem; }
+h2 { font-size: 1.1rem; margin: 0 0 1rem; }
+.sub { color: var(--suave); margin: 0 0 1.5rem; }
+
+.layout { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+.menu { background: #16202e; color: #cfd6e0; padding: 1.25rem 0.75rem; display: flex; flex-direction: column; gap: 1rem; }
+.marca { color: #fff; font-size: 1.15rem; padding: 0 0.5rem; }
+.menu nav { display: flex; flex-direction: column; gap: 2px; }
+.menu-grupo { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: #7d8a9c; padding: 0 0.5rem 0.25rem; }
+.menu a { color: inherit; text-decoration: none; padding: 0.45rem 0.5rem; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; font-size: 0.93rem; }
+.menu a:hover { background: #223047; }
+.menu a.active { background: var(--primaria); color: #fff; }
+.menu-usuario { margin-top: auto; padding: 0.75rem 0.5rem 0; border-top: 1px solid #2a3850; font-size: 0.9rem; }
+.menu-usuario small { color: #7d8a9c; }
+
+.selo { white-space: nowrap; font-size: 0.68rem; background: #ffffff22; padding: 1px 6px; border-radius: 99px; margin-left: 6px; }
+.tabela .selo { background: #e8eef7; color: var(--primaria); }
+
+.conteudo { padding: 2rem 2.5rem; max-width: 1200px; }
+.cartao { background: var(--painel); border: 1px solid var(--borda); border-radius: 10px; padding: 1.25rem; margin-bottom: 1.25rem; }
+.vazio { color: var(--suave); }
+
+.tela-centro { min-height: 100vh; display: grid; place-items: center; color: var(--suave); }
+.tela-centro .cartao { max-width: 420px; color: var(--texto); }
+
+.etapas { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.6rem; }
+.etapas li { display: flex; gap: 0.75rem; align-items: center; color: var(--suave); }
+.etapas li.feito { color: var(--texto); }
+.etapas .num { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--borda); font-size: 0.85rem; }
+.etapas li.feito .num { background: var(--primaria); color: #fff; border-color: var(--primaria); }
+
+.form-linha { display: flex; gap: 0.75rem; align-items: flex-end; flex-wrap: wrap; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--suave); }
+input, select { font: inherit; padding: 0.45rem 0.6rem; border: 1px solid var(--borda); border-radius: 6px; background: #fff; color: var(--texto); min-width: 180px; }
+button { font: inherit; padding: 0.5rem 1rem; border: none; border-radius: 6px; background: var(--primaria); color: #fff; cursor: pointer; }
+button:hover { background: var(--primaria-escura); }
+button.secundario { background: #fff; color: var(--texto); border: 1px solid var(--borda); padding: 0.3rem 0.7rem; }
+button.secundario:hover { background: var(--fundo); }
+button:disabled { opacity: 0.5; cursor: default; }
+
+.tabela { width: 100%; border-collapse: collapse; background: var(--painel); border: 1px solid var(--borda); border-radius: 10px; overflow: hidden; }
+.tabela th, .tabela td { text-align: left; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--borda); font-size: 0.92rem; }
+.tabela th { background: #fafbfc; color: var(--suave); font-weight: 600; }
+.tabela td select { min-width: 0; }
+.tabela tr.inativo td { color: var(--suave); }
+.detalhe td { background: #fafbfc; }
+.antes-depois { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.antes-depois pre { font-size: 0.8rem; white-space: pre-wrap; margin: 0.25rem 0 0; }
+
+.aviso { padding: 0.7rem 1rem; border-radius: 8px; margin-bottom: 1rem; }
+.aviso.ok { background: var(--ok); }
+.aviso.erro { background: var(--erro); }
+.paginacao { display: flex; gap: 1rem; align-items: center; justify-content: flex-end; margin-top: 1rem; color: var(--suave); }

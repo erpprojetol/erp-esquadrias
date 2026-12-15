@@ -1,30 +1,58 @@
 import { useEu } from '../App';
 
 const ETAPAS = [
-  { n: 1, nome: 'Estrutura, login seguro, perfis e auditoria', feito: true },
-  { n: 2, nome: 'Cadastros: clientes, fornecedores, materiais e tipologias' },
-  { n: 3, nome: 'Orçamentos e pedidos, com parcelas' },
-  { n: 4, nome: 'Contas a pagar e receber, plano de contas e centros de custo' },
-  { n: 5, nome: 'Custo por pedido (orçado × realizado)' },
-  { n: 6, nome: 'DRE gerencial e por pedido' },
+  { n: 1, nome: 'Estrutura e segurança', desc: 'Login protegido, perfis de acesso e auditoria', feito: true },
+  { n: 2, nome: 'Cadastros', desc: 'Clientes, fornecedores, materiais e tipologias' },
+  { n: 3, nome: 'Orçamentos e pedidos', desc: 'Do orçamento ao pedido, com parcelas' },
+  { n: 4, nome: 'Financeiro', desc: 'Contas a pagar e receber, plano de contas' },
+  { n: 5, nome: 'Custo por pedido', desc: 'Orçado × realizado e margem real' },
+  { n: 6, nome: 'DRE', desc: 'Resultado gerencial e por pedido' },
 ];
+
+function saudacao() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+}
 
 export function Inicio() {
   const eu = useEu();
+  const feitas = ETAPAS.filter((e) => e.feito).length;
+  const hoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
   return (
     <>
-      <h1>Olá, {eu.usuario.nome}</h1>
-      <p className="sub">Você está conectado como {eu.usuario.email} ({eu.perfilRotulo}).</p>
-      <div className="cartao">
-        <h2>Andamento do ERP</h2>
-        <ol className="etapas">
-          {ETAPAS.map((e) => (
-            <li key={e.n} className={e.feito ? 'feito' : ''}>
-              <span className="num">{e.feito ? '✓' : e.n}</span>
-              {e.nome}
-            </li>
-          ))}
-        </ol>
+      <section className="faixa-boas-vindas">
+        <div>
+          <p className="sobretitulo">{hoje.charAt(0).toUpperCase() + hoje.slice(1)}</p>
+          <h1>
+            {saudacao()}, {eu.usuario.nome}
+          </h1>
+          <p>
+            Conectado como {eu.usuario.email} · {eu.perfilRotulo}
+          </p>
+        </div>
+        <img src="/marca/icone-projetol-branco.svg" alt="" aria-hidden="true" className="faixa-icone" />
+      </section>
+
+      <div className="cabecalho-secao">
+        <h2>Construção do ERP</h2>
+        <span className="progresso-texto">
+          {feitas} de {ETAPAS.length} etapas
+        </span>
+      </div>
+      <div className="barra-progresso" aria-hidden="true">
+        <div style={{ width: `${(feitas / ETAPAS.length) * 100}%` }} />
+      </div>
+
+      <div className="grade-etapas">
+        {ETAPAS.map((e) => (
+          <div key={e.n} className={`cartao etapa ${e.feito ? 'feito' : ''}`}>
+            <span className="num">{e.feito ? '✓' : e.n}</span>
+            <div>
+              <strong>{e.nome}</strong>
+              <p>{e.desc}</p>
+            </div>
+          </div>
+        ))}
       </div>
     </>
   );

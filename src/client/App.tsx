@@ -53,8 +53,22 @@ export function App() {
       .catch((e) => setErro(e instanceof ErroApi ? e.message : 'Não foi possível conectar ao servidor.'));
   }, []);
 
-  if (erro) return <div className="tela-centro"><div className="cartao"><h2>Acesso negado</h2><p>{erro}</p></div></div>;
-  if (!eu) return <div className="tela-centro">Carregando…</div>;
+  if (erro)
+    return (
+      <div className="tela-marca">
+        <img src="/marca/logo-projetol-branco.svg" alt="Projetol" className="tela-marca-logo" />
+        <div className="cartao tela-marca-cartao">
+          <h2>Acesso negado</h2>
+          <p>{erro}</p>
+        </div>
+      </div>
+    );
+  if (!eu)
+    return (
+      <div className="tela-marca">
+        <img src="/marca/logo-projetol-branco.svg" alt="Projetol" className="tela-marca-logo carregando" />
+      </div>
+    );
 
   const visivel = (i: ItemMenu) => !i.modulo || eu.permissoes[i.modulo];
   const emBreve = MENU.flatMap((g) => g.itens).filter((i) => i.etapa && visivel(i));
@@ -63,7 +77,9 @@ export function App() {
     <ContextoEu.Provider value={eu}>
       <div className="layout">
         <aside className="menu">
-          <div className="marca">ERP <strong>Esquadrias</strong></div>
+          <NavLink to="/" className="marca" end>
+            <img src="/marca/logo-projetol-branco.svg" alt="Projetol — Soluções em esquadrias" />
+          </NavLink>
           {MENU.map((g) => {
             const itens = g.itens.filter(visivel);
             if (!itens.length) return null;
@@ -80,8 +96,11 @@ export function App() {
             );
           })}
           <div className="menu-usuario">
-            <div>{eu.usuario.nome}</div>
-            <small>{eu.perfilRotulo}</small>
+            <span className="avatar">{eu.usuario.nome.slice(0, 1).toUpperCase()}</span>
+            <div>
+              <div>{eu.usuario.nome}</div>
+              <small>{eu.perfilRotulo}</small>
+            </div>
           </div>
         </aside>
         <main className="conteudo">

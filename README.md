@@ -1,6 +1,6 @@
-# ERP Esquadrias
+# Projetol ERP
 
-ERP para empresa de esquadrias: pedidos, contas a pagar e receber, custo por pedido e DRE.
+ERP da Projetol, empresa de esquadrias: pedidos, contas a pagar e receber, custo por pedido e DRE.
 Roda inteiro no Cloudflare (Workers + banco D1) e é publicado automaticamente a cada push no GitHub.
 
 **Etapa atual: 1 de 6.** Estrutura, login seguro, perfis de acesso e auditoria.
@@ -23,61 +23,59 @@ Roda inteiro no Cloudflare (Workers + banco D1) e é publicado automaticamente a
 
 ---
 
-## Publicar pela primeira vez
+## Publicação
 
-Você vai precisar de uma conta no **GitHub** e outra no **Cloudflare** (o plano gratuito serve) e do **Node.js 22** instalado no computador.
+O repositório está conectado ao **Cloudflare Workers Builds**. Cada push na branch `main` faz o build e publica sozinho.
+O GitHub Actions só roda os testes.
 
-### 1. Instalar e criar o banco
+### 1. Criar o banco de dados (uma vez)
 
-```bash
-npm install
-npx wrangler login
-npx wrangler d1 create erp-esquadrias
-```
+No painel do Cloudflare: **Storage & databases → D1 → Create database**, com o nome `erp-esquadrias`.
+Copie o **Database ID** para `wrangler.jsonc`, no lugar de `00000000-0000-0000-0000-000000000000`.
 
-O último comando mostra um `database_id`. Copie esse valor para `wrangler.jsonc`, no lugar de `00000000-0000-0000-0000-000000000000`.
+### 2. Comando de deploy (uma vez)
 
-### 2. Publicar uma primeira vez
+Em **Workers & Pages → erp-esquadrias → Settings → Build**, configure:
 
-```bash
-npm run deploy
-```
+| Campo | Valor |
+|---|---|
+| Build command | `npm run build` |
+| Deploy command | `npm run deploy:cloudflare` |
 
-Ao final aparece o endereço do sistema, algo como `https://erp-esquadrias.SEU-USUARIO.workers.dev`.
-Nesse momento ele ainda **recusa todo acesso**, porque o Access não está configurado. Isso é proposital.
+O `deploy:cloudflare` aplica as migrações do banco antes de publicar. Se o deploy falhar por falta de permissão no D1, edite o **build token** e inclua a permissão **D1: Edit**.
 
 ### 3. Configurar o Cloudflare Access
 
-No painel do Cloudflare, abra **Zero Trust**. Na primeira vez ele pede um nome de equipe: escolha, por exemplo, `minhaempresa`.
+Enquanto o Access não estiver configurado, o sistema **recusa todo acesso**. Isso é proposital.
+
+No painel do Cloudflare, abra **Zero Trust**. Na primeira vez ele pede um nome de equipe: escolha, por exemplo, `projetol`.
 
 1. Vá em **Access → Applications → Add an application → Self-hosted**.
-2. Em domínio, coloque o endereço do passo 2 (ou o seu domínio próprio, se configurar um).
+2. Em domínio, coloque o endereço do Worker (`erp-esquadrias.SEU-USUARIO.workers.dev`) ou o seu domínio próprio.
 3. Crie uma política **Allow** com a regra **Emails** e coloque o seu e-mail.
-4. Salve e copie o **Application Audience (AUD) Tag** da aplicação.
+4. Salve e copie o **Application Audience (AUD) Tag**.
 
-> Atalho: em **Workers & Pages → erp-esquadrias → Settings → Domains & Routes**, o Cloudflare também oferece ativar o Access direto no endereço `workers.dev`.
+> Atalho: a aba **Access** da página do Worker também permite ativar o Access direto no endereço `workers.dev`.
 
 ### 4. Preencher as variáveis
 
 Em `wrangler.jsonc`, dentro de `vars`:
 
 ```jsonc
-"ACCESS_TEAM_DOMAIN": "https://minhaempresa.cloudflareaccess.com",
+"ACCESS_TEAM_DOMAIN": "https://projetol.cloudflareaccess.com",
 "ACCESS_AUD": "cole-aqui-o-AUD-tag",
 "ADMIN_EMAIL": "seu-email@suaempresa.com.br"
 ```
 
-Publique de novo (`npm run deploy`) e acesse o endereço. Você faz o login pelo Access e, **no primeiro acesso, vira administrador automaticamente**. Isso só acontece enquanto não há nenhum usuário cadastrado.
+Depois do push, acesse o endereço. Você faz o login pelo Access e, **no primeiro acesso, vira administrador automaticamente**. Isso só acontece enquanto não há nenhum usuário cadastrado.
 
-### 5. Colocar no GitHub com publicação automática
+### Publicar manualmente (opcional)
 
-1. Crie um repositório **privado** no GitHub e envie o projeto (`git init`, `git add .`, `git commit`, `git push`).
-2. No Cloudflare, crie um token em **My Profile → API Tokens → Create Token**, usando o modelo **Edit Cloudflare Workers**, e inclua a permissão **D1: Edit**.
-3. No GitHub, em **Settings → Secrets and variables → Actions**, crie:
-   - `CLOUDFLARE_API_TOKEN`: o token do item anterior
-   - `CLOUDFLARE_ACCOUNT_ID`: aparece na página inicial do painel do Cloudflare
-
-A partir daí, cada push na branch `main` roda os testes e, se passarem, aplica as migrações do banco e publica.
+```bash
+npm install
+npx wrangler login
+npm run deploy
+```
 
 ---
 
@@ -129,6 +127,7 @@ migrations/          Estrutura do banco (uma migração por etapa)
 src/worker/          API (servidor): autenticação, permissões, rotas
 src/client/          Telas (React)
 public/_headers      Cabeçalhos de segurança das páginas
+public/marca/        Logo Projetol em vetor (SVG): versões branca, escura e ícone
 tests/               Testes automáticos
 ```
 

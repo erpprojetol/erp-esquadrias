@@ -9,10 +9,12 @@
     "test": "vitest run",
     "db:migrar:local": "wrangler d1 migrations apply DB --local",
     "db:migrar:remoto": "wrangler d1 migrations apply DB --remote",
-    "deploy": "npm run build && wrangler d1 migrations apply DB --remote && wrangler deploy",
-    "dev:front": "vite"
+    "deploy": "npm run build && npm run deploy:cloudflare",
+    "dev:front": "vite",
+    "deploy:cloudflare": "wrangler d1 migrations apply DB --remote && wrangler deploy"
   },
   "dependencies": {
+    "@fontsource/share-tech": "^5.3.1",
     "hono": "^5.0.3",
     "jose": "^6.3.1",
     "react": "^19.3.1",

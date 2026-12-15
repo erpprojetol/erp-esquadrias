@@ -15,6 +15,7 @@ import { rotasFinanceiro } from './rotas/financeiro';
 import { rotasCustos } from './rotas/custos';
 import { rotasDre } from './rotas/dre';
 import { rotasBusca } from './rotas/busca';
+import { rotasApontamentos } from './rotas/apontamentos';
 import { ErroNegocio } from './lib/crud';
 
 z.config(z.locales.ptBR()); // mensagens de validação em português
@@ -54,6 +55,7 @@ api.route('/orcamentos', rotasOrcamentos);
 api.route('/pedidos', rotasPedidos);
 api.route('/configuracoes', rotasConfiguracoes);
 api.route('/financeiro', rotasFinanceiro);
+api.route('/custos/apontamentos', rotasApontamentos);
 api.route('/custos', rotasCustos);
 api.route('/dre', rotasDre);
 api.route('/busca', rotasBusca);

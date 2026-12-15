@@ -26,3 +26,19 @@ describe('custo orçado por linha', () => {
     expect(Object.values(r).reduce((a, b) => a + b, 0)).toBe(32026 * 2 + 95000);
   });
 });
+
+import { precoPorUnidade } from '../src/worker/rotas/apontamentos';
+
+describe('apontamento: preço por unidade de consumo', () => {
+  const perfilKg = { id: 1, codigo: 'SU', descricao: 'x', categoria: 'perfil', unidade_compra: 'kg', custo_centavos: 4890, peso_kg_m: 0.62, comprimento_barra_mm: 6000 };
+  it('metro de perfil comprado por kg', () => {
+    expect(Math.round(precoPorUnidade(perfilKg, 'm')!)).toBe(3032); // 48,90 × 0,62
+    expect(Math.round(precoPorUnidade(perfilKg, 'barra')!)).toBe(18191); // 6 m
+    expect(precoPorUnidade(perfilKg, 'kg')).toBe(4890);
+  });
+  it('metro de PVC comprado por barra', () => {
+    const pvc = { ...perfilKg, unidade_compra: 'barra', custo_centavos: 12000, peso_kg_m: null };
+    expect(precoPorUnidade(pvc, 'm')).toBe(2000);
+    expect(precoPorUnidade(pvc, 'kg')).toBeNull();
+  });
+});

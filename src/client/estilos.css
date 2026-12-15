@@ -562,3 +562,23 @@ input.direita { text-align: right; }
 .icone-texto { display: inline-flex; align-items: center; gap: 0.45rem; }
 .girando { animation: girar 0.8s linear infinite; }
 @keyframes girar { to { transform: rotate(360deg); } }
+
+/* Custos da produção (apontamentos) */
+.form-apontamento { display: grid; gap: 0.6rem; background: var(--fundo); border: 1px solid var(--borda); border-radius: var(--raio-p); padding: 0.75rem; margin-bottom: 0.9rem; }
+.form-apontamento .segmentado { justify-self: start; background: var(--painel); }
+.form-apontamento .segmentado button { flex: none; padding: 0.3rem 0.75rem; font-size: 0.82rem; }
+.linha-apontamento { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-end; }
+.linha-apontamento label { display: grid; gap: 0.2rem; font-size: 0.78rem; color: var(--suave); font-weight: 550; margin: 0; }
+.linha-apontamento .l-pedido { flex: 1 1 220px; }
+.linha-apontamento .l-item { flex: 3 1 240px; }
+.linha-apontamento .l-tipo { flex: 1 1 170px; }
+.linha-apontamento .l-qtd { flex: 0 1 90px; }
+.linha-apontamento .l-un { flex: 0 1 110px; }
+.linha-apontamento .l-valor { flex: 0 1 120px; }
+.linha-apontamento .l-data { flex: 0 1 140px; }
+.linha-apontamento input, .linha-apontamento select { width: 100%; min-width: 0; }
+.linha-apontamento button { display: inline-flex; align-items: center; gap: 0.3rem; }
+.chips-total { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.6rem; }
+.chips-total .meta { font-size: 0.8rem; padding: 2px 8px; }
+.chips-total .meta.total { background: var(--texto); color: #fff; border-color: var(--texto); }
+.filtros-linha select, .filtros-linha input { width: auto; max-width: 320px; }

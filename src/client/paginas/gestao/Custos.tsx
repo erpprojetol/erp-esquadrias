@@ -4,6 +4,7 @@ import { api } from '../../api';
 import { useEu } from '../../App';
 import { dinheiro, numero } from '../../formato';
 import { dataBR, ROTULO_ETAPA } from '../../componentes/Modal';
+import { CustosDoPedido } from '../../componentes/CustosProducao';
 
 interface Resumo {
   id: number;
@@ -43,7 +44,7 @@ export function CustosPedidos() {
     <>
       <h1>Custo por pedido</h1>
       <p className="sub">
-        Orçado (composição das tipologias, congelada na aprovação) × realizado (contas a pagar ligadas ao pedido).
+        Orçado (composição das tipologias, congelada na aprovação) × realizado (custos lançados na produção + contas a pagar ligadas ao pedido).
         {d && d.aliquota_impostos > 0 && ` Margens já descontam ${numero(d.aliquota_impostos)}% de impostos estimados.`}
       </p>
       <div className="barra-ferramentas">
@@ -116,7 +117,7 @@ export function CustosPedidos() {
 
 interface Detalhe extends Resumo {
   aliquota_impostos: number;
-  linhas: { chave: string; rotulo: string; orcado_centavos: number; realizado_centavos: number; pago_centavos: number; diferenca_centavos: number }[];
+  linhas: { chave: string; rotulo: string; orcado_centavos: number; compras_centavos: number; producao_centavos: number; realizado_centavos: number; pago_centavos: number; diferenca_centavos: number }[];
   despesas: { id: number; descricao: string; valor_centavos: number; pago_centavos: number; situacao: string; competencia: string; categoria_nome: string; fornecedor_nome: string | null; documento: string | null }[];
 }
 
@@ -124,9 +125,10 @@ export function CustoPedido() {
   const { id } = useParams();
   const eu = useEu();
   const [d, setD] = useState<Detalhe | null>(null);
+  const [versao, setVersao] = useState(0);
   useEffect(() => {
     api.get<Detalhe>(`/custos/pedidos/${id}`).then(setD);
-  }, [id]);
+  }, [id, versao]);
   if (!d) return <div className="cartao vazio">Carregando…</div>;
   const maior = Math.max(1, ...d.linhas.flatMap((l) => [l.orcado_centavos, l.realizado_centavos]));
 
@@ -172,7 +174,14 @@ export function CustoPedido() {
           <tbody>
             {d.linhas.map((l) => (
               <tr key={l.chave}>
-                <td><strong>{l.rotulo}</strong>{l.realizado_centavos > 0 && <small className="linha2">Pago: {dinheiro(l.pago_centavos)}</small>}</td>
+                <td>
+                  <strong>{l.rotulo}</strong>
+                  {l.realizado_centavos > 0 && (
+                    <small className="linha2">
+                      {[l.producao_centavos > 0 && `Produção: ${dinheiro(l.producao_centavos)}`, l.compras_centavos > 0 && `Compras: ${dinheiro(l.compras_centavos)} (pago ${dinheiro(l.pago_centavos)})`].filter(Boolean).join(' · ')}
+                    </small>
+                  )}
+                </td>
                 <td className="direita">{dinheiro(l.orcado_centavos)}</td>
                 <td className="direita">{dinheiro(l.realizado_centavos)}</td>
                 <td className={`direita ${l.diferenca_centavos > 0 ? 'texto-erro' : ''}`}>{l.diferenca_centavos > 0 ? '+' : ''}{dinheiro(l.diferenca_centavos)}</td>
@@ -189,8 +198,10 @@ export function CustoPedido() {
         <p className="legenda-comp"><span className="leg orcado">Orçado</span><span className="leg realizado">Realizado</span></p>
       </section>
 
+      <CustosDoPedido pedidoId={d.id} podeEditar={eu.permissoes.custos === 'escrita' && d.status !== 'cancelado'} custoOrcado={d.custo_orcado_centavos} aoMudar={() => setVersao((v) => v + 1)} />
+
       <section className="cartao">
-        <h2>Despesas lançadas nesta obra</h2>
+        <h2>Compras e despesas do contas a pagar</h2>
         {d.despesas.length === 0 ? (
           <p className="vazio">Nenhuma despesa ligada a este pedido ainda. Ao lançar uma compra ou despesa no contas a pagar, escolha este pedido no campo "Pedido / obra".</p>
         ) : (

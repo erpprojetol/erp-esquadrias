@@ -73,7 +73,10 @@ export function custoOrcadoPorLinha(itens: ItemOrc[]): Record<Linha, number> {
 const SQL_RESUMO = `
   SELECT p.id, printf('%04d/%d', p.seq, p.ano) AS numero, p.status, p.obra_nome, p.previsao_entrega, p.criado_em,
          p.valor_total_centavos, p.custo_orcado_centavos, c.nome AS cliente_nome,
-         COALESCE((SELECT SUM(l.valor_centavos) FROM lancamentos l WHERE l.pedido_id = p.id AND l.tipo = 'pagar' AND l.cancelado = 0), 0) AS custo_realizado_centavos,
+         COALESCE((SELECT SUM(l.valor_centavos) FROM lancamentos l WHERE l.pedido_id = p.id AND l.tipo = 'pagar' AND l.cancelado = 0), 0) AS custo_compras_centavos,
+         COALESCE((SELECT SUM(pc.valor_total_centavos) FROM producao_custos pc WHERE pc.pedido_id = p.id AND pc.removido = 0), 0) AS custo_producao_centavos,
+         COALESCE((SELECT SUM(l.valor_centavos) FROM lancamentos l WHERE l.pedido_id = p.id AND l.tipo = 'pagar' AND l.cancelado = 0), 0)
+         + COALESCE((SELECT SUM(pc.valor_total_centavos) FROM producao_custos pc WHERE pc.pedido_id = p.id AND pc.removido = 0), 0) AS custo_realizado_centavos,
          COALESCE((SELECT SUM(b.valor_centavos) FROM baixas b JOIN lancamentos l ON l.id = b.lancamento_id
                    WHERE l.pedido_id = p.id AND l.tipo = 'receber' AND b.estornado = 0), 0) AS recebido_centavos
   FROM pedidos p JOIN clientes c ON c.id = p.cliente_id`;
@@ -117,7 +120,7 @@ export const rotasCustos = new Hono<AppEnv>()
     if (!p) throw new ErroNegocio(404, 'Pedido não encontrado.');
     const cfg = await lerConfiguracoes(db);
     const aliquota = Number(cfg.aliquota_impostos || 0);
-    const [{ results: itens }, { results: despesas }] = await Promise.all([
+    const [{ results: itens }, { results: despesas }, { results: apontamentos }] = await Promise.all([
       db.prepare('SELECT quantidade, tipologia_id, custo_unit_centavos, calculo_json FROM orcamento_itens WHERE orcamento_id = (SELECT orcamento_id FROM pedidos WHERE id = ?)').bind(id).all<ItemOrc>(),
       db
         .prepare(
@@ -128,14 +131,22 @@ export const rotasCustos = new Hono<AppEnv>()
         )
         .bind(id)
         .all<any>(),
+      db
+        .prepare("SELECT * FROM producao_custos WHERE pedido_id = ? AND removido = 0 ORDER BY data DESC, id DESC")
+        .bind(id)
+        .all<any>(),
     ]);
     const orcado = custoOrcadoPorLinha(itens);
     const linhas = LINHAS_CUSTO.map((l) => {
       const ds = despesas.filter((d) => d.linha === l.chave);
-      const realizado = ds.reduce((s, d) => s + d.valor_centavos, 0);
+      const compras = ds.reduce((s, d) => s + d.valor_centavos, 0);
+      const producao = apontamentos.filter((a) => a.linha_custo === l.chave).reduce((s, a) => s + a.valor_total_centavos, 0);
+      const realizado = compras + producao;
       return {
         ...l,
         orcado_centavos: orcado[l.chave],
+        compras_centavos: compras,
+        producao_centavos: producao,
         realizado_centavos: realizado,
         pago_centavos: ds.reduce((s, d) => s + d.pago_centavos, 0),
         diferenca_centavos: realizado - orcado[l.chave],
@@ -150,5 +161,6 @@ export const rotasCustos = new Hono<AppEnv>()
       margem_real_centavos: p.valor_total_centavos - p.custo_realizado_centavos - impostos,
       linhas,
       despesas,
+      apontamentos,
     });
   });

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import {
   AppWindow, ArrowDownLeft, ArrowUpRight, ChartColumn, ChevronsUpDown, Columns3, FileText, Keyboard, Landmark, Layers,
-  LayoutDashboard, LogOut, KeyRound, Search, Settings, TrendingUp, Truck, Users, Wallet,
+  LayoutDashboard, LogOut, Coins, KeyRound, Search, Settings, TrendingUp, Truck, Users, Wallet,
 } from 'lucide-react';
 import { api, type Eu } from './api';
 import { Login, type ModoLogin } from './paginas/Login';
@@ -18,6 +18,7 @@ import { PainelFinanceiro } from './paginas/financeiro/Painel';
 import { AbrirLancamento, Lancamentos } from './paginas/financeiro/Lancamentos';
 import { ContasBancarias } from './paginas/financeiro/Contas';
 import { CustoPedido, CustosPedidos } from './paginas/gestao/Custos';
+import { PaginaCustosProducao } from './paginas/gestao/CustosProducao';
 import { DrePagina } from './paginas/gestao/Dre';
 import { ConfiguracoesHub } from './paginas/ConfiguracoesHub';
 import { AjudaAtalhos, Paleta, useAtalhos } from './componentes/Paleta';
@@ -36,6 +37,7 @@ const MENU: { grupo: string; itens: ItemMenu[] }[] = [
     itens: [
       { caminho: '/orcamentos', rotulo: 'Orçamentos', icone: FileText, modulo: 'pedidos' },
       { caminho: '/pedidos', rotulo: 'Produção', icone: Columns3, modulo: 'pedidos' },
+      { caminho: '/producao/custos', rotulo: 'Custos da produção', icone: Coins, modulo: 'custos' },
       { caminho: '/cadastros/clientes', rotulo: 'Clientes', icone: Users, modulo: 'cadastros' },
     ],
   },
@@ -204,6 +206,7 @@ function Casca({ aoSair }: { aoSair: () => void }) {
           )}
           {eu.permissoes.custos && (
             <>
+              <Route path="/producao/custos" element={<PaginaCustosProducao />} />
               <Route path="/custos" element={<CustosPedidos />} />
               <Route path="/custos/:id" element={<CustoPedido />} />
             </>

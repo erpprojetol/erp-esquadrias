@@ -4,6 +4,7 @@ import { avisar } from '../../componentes/Toast';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, ErroApi } from '../../api';
 import { useEu } from '../../App';
+import { CustosDoPedido } from '../../componentes/CustosProducao';
 import { dinheiro, numero } from '../../formato';
 import { dataBR, ETAPAS_PEDIDO, Modal, ROTULO_ETAPA } from '../../componentes/Modal';
 import type { Orc } from './Orcamento';
@@ -279,6 +280,10 @@ export function PedidoDetalhe() {
               </tbody>
             </table>
           </section>
+
+          {eu.permissoes.custos && (
+            <CustosDoPedido pedidoId={p.id} podeEditar={eu.permissoes.custos === 'escrita' && p.status !== 'cancelado'} custoOrcado={p.custo_orcado_centavos} />
+          )}
 
           <section className="cartao">
             <div className="cartao-titulo"><h2>Linha do tempo</h2></div>

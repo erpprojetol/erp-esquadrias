@@ -11,7 +11,7 @@
     "db:migrar:remoto": "wrangler d1 migrations apply DB --remote",
     "deploy": "npm run build && npm run deploy:cloudflare",
     "dev:front": "vite",
-    "deploy:cloudflare": "wrangler d1 migrations apply DB --remote && wrangler deploy"
+    "deploy:cloudflare": "node scripts/publicar.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

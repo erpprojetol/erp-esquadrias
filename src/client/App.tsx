@@ -12,6 +12,9 @@ import { Orcamento } from './paginas/vendas/Orcamento';
 import { Proposta } from './paginas/vendas/Proposta';
 import { PedidoDetalhe, Pedidos } from './paginas/vendas/Pedidos';
 import { Configuracoes } from './paginas/Configuracoes';
+import { PainelFinanceiro } from './paginas/financeiro/Painel';
+import { Lancamentos } from './paginas/financeiro/Lancamentos';
+import { CentrosCusto, CondicoesPagamento, ContasBancarias, PlanoContas, PrazosEntrega } from './paginas/financeiro/Contas';
 
 const ContextoEu = createContext<Eu | null>(null);
 export const useEu = () => useContext(ContextoEu)!;
@@ -31,6 +34,8 @@ const MENU: { grupo: string; itens: ItemMenu[] }[] = [
       { caminho: '/orcamentos', rotulo: 'Orçamentos', modulo: 'pedidos' },
       { caminho: '/pedidos', rotulo: 'Pedidos', modulo: 'pedidos' },
       { caminho: '/cadastros/clientes', rotulo: 'Clientes', modulo: 'cadastros' },
+      { caminho: '/cadastros/condicoes', rotulo: 'Condições de pagamento', modulo: 'cadastros' },
+      { caminho: '/cadastros/prazos', rotulo: 'Prazos de entrega', modulo: 'cadastros' },
     ],
   },
   {
@@ -46,7 +51,12 @@ const MENU: { grupo: string; itens: ItemMenu[] }[] = [
   {
     grupo: 'Financeiro',
     itens: [
-      { caminho: '/financeiro', rotulo: 'Contas a pagar e receber', modulo: 'financeiro', etapa: 4 },
+      { caminho: '/financeiro', rotulo: 'Painel e fluxo de caixa', modulo: 'financeiro' },
+      { caminho: '/financeiro/receber', rotulo: 'Contas a receber', modulo: 'financeiro' },
+      { caminho: '/financeiro/pagar', rotulo: 'Contas a pagar', modulo: 'financeiro' },
+      { caminho: '/financeiro/contas', rotulo: 'Contas bancárias', modulo: 'financeiro' },
+      { caminho: '/financeiro/plano-contas', rotulo: 'Plano de contas', modulo: 'financeiro' },
+      { caminho: '/financeiro/centros', rotulo: 'Centros de custo', modulo: 'financeiro' },
       { caminho: '/custos', rotulo: 'Custo por pedido', modulo: 'custos', etapa: 5 },
       { caminho: '/dre', rotulo: 'DRE', modulo: 'dre', etapa: 6 },
     ],
@@ -106,7 +116,7 @@ export function App() {
               <nav key={g.grupo}>
                 {g.grupo && <div className="menu-grupo">{g.grupo}</div>}
                 {itens.map((i) => (
-                  <NavLink key={i.caminho} to={i.caminho} end={i.caminho === '/'}>
+                  <NavLink key={i.caminho} to={i.caminho} end={i.caminho === '/' || i.caminho === '/financeiro'}>
                     {i.rotulo}
                     {i.etapa && <span className="selo">em breve</span>}
                   </NavLink>
@@ -143,6 +153,22 @@ export function App() {
                 <Route path="/orcamentos/:id/proposta" element={<Proposta />} />
                 <Route path="/pedidos" element={<Pedidos />} />
                 <Route path="/pedidos/:id" element={<PedidoDetalhe />} />
+              </>
+            )}
+            {eu.permissoes.cadastros && (
+              <>
+                <Route path="/cadastros/condicoes" element={<CondicoesPagamento />} />
+                <Route path="/cadastros/prazos" element={<PrazosEntrega />} />
+              </>
+            )}
+            {eu.permissoes.financeiro && (
+              <>
+                <Route path="/financeiro" element={<PainelFinanceiro />} />
+                <Route path="/financeiro/receber" element={<Lancamentos key="receber" tipo="receber" />} />
+                <Route path="/financeiro/pagar" element={<Lancamentos key="pagar" tipo="pagar" />} />
+                <Route path="/financeiro/contas" element={<ContasBancarias />} />
+                <Route path="/financeiro/plano-contas" element={<PlanoContas />} />
+                <Route path="/financeiro/centros" element={<CentrosCusto />} />
               </>
             )}
             {eu.permissoes.configuracoes && <Route path="/configuracoes" element={<Configuracoes />} />}

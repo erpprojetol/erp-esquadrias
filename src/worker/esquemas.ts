@@ -174,3 +174,39 @@ export const esquemaItensTipologia = z.object({
     )
     .max(200),
 });
+
+export const esquemaCondicao = z
+  .object({
+    nome: z.string().trim().min(2, 'Informe o nome').max(100),
+    modo: z.enum(['parcelado', 'etapas']),
+    entrada: z.union([z.boolean(), z.enum(['0', '1'])]).nullish().transform((v) => (v === true || v === '1' ? 1 : 0)),
+    entrada_percentual: numOpcional({ positivo: true }).refine((v) => v == null || v < 100, 'Deve ser menor que 100%'),
+    parcelas: z.number().int().min(0).max(60).nullish().transform((v) => v ?? 1),
+    intervalo_dias: z.number().int().min(1).max(365).nullish().transform((v) => v ?? 30),
+    primeira_dias: z.number().int().min(0).max(365).nullish().transform((v) => v ?? 30),
+    pct_aprovacao: z.number().min(0).max(100).nullish().transform((v) => v ?? 0),
+    pct_entrega: z.number().min(0).max(100).nullish().transform((v) => v ?? 0),
+    pct_instalacao: z.number().min(0).max(100).nullish().transform((v) => v ?? 0),
+    ordem: z.number().int().min(0).max(1000).nullish().transform((v) => v ?? 0),
+    observacoes: txt(1000),
+  })
+  .strict()
+  .superRefine((d, ctx) => {
+    if (d.modo === 'etapas') {
+      const soma = d.pct_aprovacao + d.pct_entrega + d.pct_instalacao;
+      if (Math.abs(soma - 100) > 0.001) ctx.addIssue({ code: 'custom', path: ['pct_instalacao'], message: `Os percentuais somam ${soma}%; devem somar 100%` });
+    } else if (!d.entrada && d.parcelas === 0) {
+      ctx.addIssue({ code: 'custom', path: ['parcelas'], message: 'Informe ao menos uma parcela ou marque entrada' });
+    }
+  });
+
+export const esquemaPrazo = z
+  .object({
+    nome: z.string().trim().min(2, 'Informe o nome').max(100),
+    dias: z.number().int().min(0).max(730),
+    tipo_dias: z.enum(['uteis', 'corridos']),
+    a_partir: z.enum(['aprovacao', 'medicao']),
+    ordem: z.number().int().min(0).max(1000).nullish().transform((v) => v ?? 0),
+    observacoes: txt(1000),
+  })
+  .strict();

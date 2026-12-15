@@ -7,6 +7,8 @@ import { registrarAuditoria } from '../auditoria';
 import { calcularTipologia, type ItemParaCalculo } from '../lib/calculo';
 import {
   esquemaCliente,
+  esquemaCondicao,
+  esquemaPrazo,
   esquemaCor,
   esquemaFornecedor,
   esquemaItensTipologia,
@@ -60,6 +62,28 @@ export const rotasCadastros = new Hono<AppEnv>()
       busca: ['x.nome'],
       ordem: 'x.nome COLLATE NOCASE',
       unicos: { nome: 'Já existe uma cor com este nome.' },
+    }),
+  )
+  .route(
+    '/condicoes',
+    crud({
+      tabela: 'condicoes_pagamento',
+      modulo: 'cadastros',
+      schema: esquemaCondicao,
+      busca: ['x.nome'],
+      ordem: 'x.ordem, x.nome COLLATE NOCASE',
+      unicos: { nome: 'Já existe uma condição com este nome.' },
+    }),
+  )
+  .route(
+    '/prazos',
+    crud({
+      tabela: 'prazos_entrega',
+      modulo: 'cadastros',
+      schema: esquemaPrazo,
+      busca: ['x.nome'],
+      ordem: 'x.ordem, x.dias',
+      unicos: { nome: 'Já existe um prazo com este nome.' },
     }),
   )
   .route(

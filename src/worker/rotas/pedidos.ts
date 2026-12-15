@@ -5,6 +5,9 @@ import { exigirPermissao } from '../autenticacao';
 import { registrarAuditoria } from '../auditoria';
 import { ErroNegocio } from '../lib/crud';
 import { carregarOrcamento } from './orcamentos';
+import { cancelarReceberDoPedido, liberarParcelas } from '../lib/financeiro';
+import { preverEntrega, type Prazo } from '../lib/condicoes';
+import { hojeBR } from '../lib/datas';
 
 export const ETAPAS_PEDIDO = ['medicao', 'producao', 'pronto', 'instalacao', 'concluido'] as const;
 
@@ -51,7 +54,14 @@ export const rotasPedidos = new Hono<AppEnv>()
     const p = await db.prepare(`${SQL_PED} WHERE p.id = ?`).bind(id).first<any>();
     if (!p) throw new ErroNegocio(404, 'Pedido não encontrado.');
     const [parcelas, historico, orcamento] = await Promise.all([
-      db.prepare('SELECT * FROM pedido_parcelas WHERE pedido_id = ? ORDER BY ordem').bind(id).all(),
+      db
+        .prepare(
+          `SELECT pp.*, l.id AS lancamento_id, l.situacao, l.pago_centavos, l.vencimento AS vencimento_financeiro
+           FROM pedido_parcelas pp LEFT JOIN v_lancamentos l ON l.parcela_pedido_id = pp.id
+           WHERE pp.pedido_id = ? ORDER BY pp.ordem`,
+        )
+        .bind(id)
+        .all(),
       db.prepare('SELECT * FROM pedido_historico WHERE pedido_id = ? ORDER BY id DESC').bind(id).all(),
       carregarOrcamento(db, p.orcamento_id),
     ]);
@@ -96,6 +106,24 @@ export const rotasPedidos = new Hono<AppEnv>()
     const ops = [];
     if (d.status && d.status !== p.status) {
       ops.push(db.prepare(`UPDATE pedidos SET status = ?, atualizado_em = ${AGORA} WHERE id = ?`).bind(d.status, id));
+      ops.push(...liberarParcelas(db, id, d.status));
+      // Prazo contado a partir da medição: ao concluir a medição, a previsão é recalculada.
+      if (p.status === 'medicao' && d.status === 'producao') {
+        const prazo = await db
+          .prepare('SELECT pe.* FROM pedidos p JOIN orcamentos o ON o.id = p.orcamento_id JOIN prazos_entrega pe ON pe.id = o.prazo_entrega_id WHERE p.id = ?')
+          .bind(id)
+          .first<Prazo>();
+        if (prazo?.a_partir === 'medicao') {
+          const nova = preverEntrega(prazo, hojeBR());
+          ops.push(db.prepare('UPDATE pedidos SET previsao_entrega = ? WHERE id = ?').bind(nova, id));
+          ops.push(
+            db
+              .prepare('INSERT INTO pedido_historico (pedido_id, anotacao, usuario_id, usuario_nome) VALUES (?, ?, ?, ?)')
+              .bind(id, `Previsão de entrega recalculada a partir da medição: ${nova.split('-').reverse().join('/')} (${prazo.nome}).`, u.id, u.nome),
+          );
+        }
+      }
+      if (d.status === 'cancelado') ops.push(cancelarReceberDoPedido(db, id));
       ops.push(
         registrarAuditoria(db, u, c.req.raw, { acao: 'andamento', entidade: 'pedidos', entidadeId: id, antes: { status: p.status }, depois: { status: d.status } }),
       );

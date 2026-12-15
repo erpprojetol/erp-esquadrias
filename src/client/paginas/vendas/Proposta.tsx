@@ -77,7 +77,17 @@ export function Proposta() {
         </div>
 
         <section className="proposta-condicoes">
-          {orc.condicoes_pagamento && <p><strong>Pagamento:</strong> {orc.condicoes_pagamento}</p>}
+          {orc.condicoes_pagamento && <p><strong>Pagamento:</strong> {orc.condicao_nome ?? orc.condicoes_pagamento}{orc.condicao_nome && orc.condicoes_pagamento !== orc.condicao_nome && ` (${orc.condicoes_pagamento})`}</p>}
+          {orc.parcelas_sugeridas.length > 1 && (
+            <ul className="parcelas-proposta">
+              {orc.parcelas_sugeridas.map((pc, k) => (
+                <li key={k}>
+                  {pc.descricao}: <strong>{dinheiro(pc.valor_centavos)}</strong>{' '}
+                  {pc.gatilho === 'aprovacao' ? 'na aprovação' : pc.gatilho === 'entrega' ? 'na entrega' : pc.gatilho === 'instalacao' ? 'após a instalação' : pc.vencimento ? `em ${Math.round((new Date(pc.vencimento + 'T12:00:00').getTime() - new Date(new Date().toLocaleDateString('en-CA') + 'T12:00:00').getTime()) / 86_400_000)} dias` : ''}
+                </li>
+              ))}
+            </ul>
+          )}
           {orc.prazo_entrega && <p><strong>Prazo de entrega:</strong> {orc.prazo_entrega}</p>}
           {orc.observacoes && <p className="pre"><strong>Observações:</strong> {orc.observacoes}</p>}
         </section>

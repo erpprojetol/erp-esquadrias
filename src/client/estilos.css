@@ -294,7 +294,7 @@ button.perigo-cheio:hover { background: #862f29; }
 .cartao.mini strong { font-family: var(--fonte-marca); font-size: 1.8rem; font-weight: 400; }
 .cartao.mini small { color: var(--suave); }
 
-.duas-colunas { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 1.25rem; align-items: start; }
+.duas-colunas { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 1.25rem; align-items: start; }
 .cartao-titulo { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
 .cartao-titulo h2 { margin: 0; }
 .cartao h2 { margin-top: 0; }
@@ -418,6 +418,58 @@ input.direita { text-align: right; }
   .resumo-orc { position: static; }
 }
 .itens-orc td:nth-child(2) { min-width: 210px; }
-.itens-orc td, .itens-orc th { white-space: nowrap; }
+.itens-orc td { white-space: nowrap; }
+.itens-orc th, .itens-orc td { padding: 0.6rem 0.55rem; }
+.itens-orc th { font-size: 0.72rem; }
 .itens-orc td:nth-child(2) { white-space: normal; }
 .linha-tempo strong { display: block; }
+
+/* ---------- Financeiro ---------- */
+.filtro-data { flex-direction: row; align-items: center; gap: 0.4rem; color: var(--suave); }
+.filtro-data input { min-width: 0; width: 150px; }
+button.pequeno-botao, .secundario.pequeno-botao { padding: 0.25rem 0.65rem; font-size: 0.85rem; }
+.texto-alerta { color: #a26a12; }
+.texto-ok-suave { color: #2f6b3d; }
+.totais-rodape { display: flex; gap: 1.5rem; justify-content: flex-end; }
+.lancamentos td { vertical-align: top; }
+.baixas { margin-top: 1.25rem; }
+.baixas h3, .parcelas-previa h3 { font-family: var(--fonte-marca); font-weight: 400; font-size: 1rem; margin: 0 0 0.5rem; color: var(--bronze-escuro); }
+.parcelas-previa { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px dashed var(--borda); }
+.parcelas-previa .linha-total { font-size: 0.88rem; }
+.parcelas-proposta { margin: 0.2rem 0 0.5rem 1.2rem; padding: 0; }
+.parcelas-proposta li { margin: 0.1rem 0; }
+
+.grade-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+.kpi { margin: 0; display: flex; flex-direction: column; gap: 0.25rem; text-decoration: none; color: inherit; }
+a.kpi:hover { box-shadow: 0 2px 10px #0001; }
+.kpi > span { color: var(--suave); font-size: 0.85rem; }
+.kpi > strong { font-family: var(--fonte-marca); font-weight: 400; font-size: 2rem; }
+.kpi > small { color: var(--suave); }
+.kpi.destaque { background: var(--grafite); color: #fff; border-color: var(--grafite); }
+.kpi.destaque > span, .kpi.destaque > small { color: #c8b8ab; }
+.kpi.entrada { border-top: 3px solid #4f8a5b; }
+.kpi.saida { border-top: 3px solid #b5473f; }
+.kpi dl { margin: 0.4rem 0 0; display: grid; gap: 0.15rem; font-size: 0.86rem; }
+.kpi dl div { display: flex; justify-content: space-between; }
+.kpi dt { color: var(--suave); }
+.kpi dd { margin: 0; }
+
+.grafico-fluxo { margin: 0.5rem 0 0; }
+.grafico-fluxo svg { width: 100%; height: auto; display: block; }
+.grafico-fluxo .eixo { stroke: var(--borda); }
+.grafico-fluxo .barra-entrada { fill: #4f8a5b; }
+.grafico-fluxo .barra-saida { fill: #b5473f; }
+.grafico-fluxo .futuro rect { opacity: 0.4; }
+.grafico-fluxo .linha-saldo { fill: none; stroke: var(--bronze); stroke-width: 2.5; }
+.grafico-fluxo .rotulo { font-size: 11px; fill: var(--suave); }
+.grafico-fluxo figcaption { display: flex; gap: 1.2rem; flex-wrap: wrap; font-size: 0.82rem; margin-top: 0.4rem; align-items: center; }
+.leg::before { content: ''; display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.leg.entrada::before { background: #4f8a5b; }
+.leg.saida::before { background: #b5473f; }
+.leg.saldo::before { height: 3px; vertical-align: 3px; background: var(--bronze); }
+
+.extrato tr.conciliado td { color: var(--suave); }
+.extrato tr.conciliado td:first-child { background: #eef6f0; }
+.extrato tr:not(.conciliado):not(.saldo-linha) td:first-child { background: #fff7e6; }
+.extrato .saldo-linha td { background: #faf7f3; }
+.extrato input[type='checkbox'] { min-width: 0; width: 18px; height: 18px; accent-color: var(--bronze); }

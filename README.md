@@ -3,11 +3,13 @@
 ERP da Projetol, empresa de esquadrias: pedidos, contas a pagar e receber, custo por pedido e DRE.
 Roda inteiro no Cloudflare (Workers + banco D1) e é publicado automaticamente a cada push no GitHub.
 
-**Etapas prontas: 3 de 6.**
+**Etapas prontas: 4 de 6.**
 
 1. ✅ Estrutura, login seguro, perfis de acesso e auditoria
 2. ✅ Cadastros: clientes, fornecedores, linhas, cores, materiais e tipologias (com fórmulas e simulador de custo)
 3. ✅ Orçamentos (margem sobre custo, acréscimo de cor, desconto, revisões, proposta em PDF) e pedidos (parcelas por etapa, painel por etapa, linha do tempo)
+   - Condições de pagamento e prazos de entrega selecionáveis: as parcelas e a previsão de entrega são geradas automaticamente
+4. ✅ Financeiro: contas a pagar e receber (parcelas dos pedidos entram sozinhas), parcelamento e despesas fixas, baixas parciais com juros/desconto, estorno, contas bancárias, transferências, extrato com conciliação, plano de contas, centros de custo e fluxo de caixa previsto × realizado
 
 ---
 
@@ -157,7 +159,6 @@ A perda (%) é aplicada sobre o consumo. As fórmulas são avaliadas por um inte
 
 ## Próximas etapas
 
-4. Financeiro: contas a pagar e receber (as parcelas dos pedidos viram contas a receber), adiantamentos, plano de contas, centros de custo, fluxo de caixa previsto × realizado, conciliação bancária
 5. Custo por pedido: orçado × realizado (compras, mão de obra, despesas de obra lançadas no pedido) e resultado por obra
 6. DRE gerencial e por pedido
 
@@ -166,4 +167,4 @@ Ideias para depois (levantadas a partir de outros ERPs do setor):
 - Produção: plano de corte com aproveitamento de barras e retalhos, beneficiamento terceirizado (pintura, têmpera)
 - Estoque e compras: estoque por obra, alerta de mínimo, pedido de compra a partir da lista de materiais
 - Portal do cliente para aprovar a proposta por link
-- Importação de cadastros por planilha (Excel/CSV)
+- Importação de cadastros por planilha (Excel/CSV) e do extrato bancário (OFX) para conciliar automaticamente

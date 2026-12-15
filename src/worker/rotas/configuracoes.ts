@@ -7,8 +7,8 @@ import { registrarAuditoria } from '../auditoria';
 const CHAVES = {
   markup_padrao: z.string().regex(/^\d{1,4}([.,]\d{1,2})?$/, 'Informe um percentual').transform((v) => v.replace(',', '.')),
   validade_dias: z.string().regex(/^\d{1,3}$/, 'Informe o número de dias'),
-  condicoes_padrao: z.string().max(1000),
-  prazo_padrao: z.string().max(300),
+  condicao_padrao_id: z.string().regex(/^\d*$/),
+  prazo_padrao_id: z.string().regex(/^\d*$/),
   empresa_nome: z.string().min(1).max(200),
   empresa_contato: z.string().max(500),
   observacoes_proposta: z.string().max(2000),

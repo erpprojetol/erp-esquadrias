@@ -6,6 +6,9 @@ import { registrarAuditoria } from '../auditoria';
 import { ErroNegocio } from '../lib/crud';
 import { calcularTotais, custoTipologia, precoComMarkup } from '../lib/precificacao';
 import { lerConfiguracoes } from './configuracoes';
+import { receberDasParcelas } from '../lib/financeiro';
+import { hojeBR, somarDias } from '../lib/datas';
+import { descreverCondicao, gerarParcelas, preverEntrega, type Condicao, type Prazo } from '../lib/condicoes';
 
 type Orcamento = Record<string, any> & {
   id: number;
@@ -56,8 +59,8 @@ const esquemaCabecalho = z
     desconto_percentual: z.number().min(0).max(100),
     frete_centavos: centavos,
     instalacao_centavos: centavos,
-    condicoes_pagamento: txt(1000),
-    prazo_entrega: txt(300),
+    condicao_pagamento_id: idOpc,
+    prazo_entrega_id: idOpc,
     observacoes: txt(2000),
     observacoes_internas: txt(2000),
   })
@@ -96,8 +99,11 @@ export const numeroOrcamento = (o: { seq: number; ano: number; revisao: number }
 const SQL_ORC = `
   SELECT o.*, c.nome AS cliente_nome, c.documento AS cliente_documento, c.telefone AS cliente_telefone,
          c.whatsapp AS cliente_whatsapp, c.email AS cliente_email, c.cidade AS cliente_cidade, c.uf AS cliente_uf,
-         cr.nome AS cor_nome, u.nome AS vendedor_nome, p.id AS pedido_id, p.seq AS pedido_seq, p.ano AS pedido_ano
+         cr.nome AS cor_nome, u.nome AS vendedor_nome, p.id AS pedido_id, p.seq AS pedido_seq, p.ano AS pedido_ano,
+         cp.nome AS condicao_nome, pe.nome AS prazo_nome
   FROM orcamentos o
+  LEFT JOIN condicoes_pagamento cp ON cp.id = o.condicao_pagamento_id
+  LEFT JOIN prazos_entrega pe ON pe.id = o.prazo_entrega_id
   JOIN clientes c ON c.id = o.cliente_id
   LEFT JOIN cores cr ON cr.id = o.cor_id
   LEFT JOIN usuarios u ON u.id = o.vendedor_id
@@ -114,7 +120,32 @@ export async function carregarOrcamento(db: D1Database, id: number) {
   const orc = await db.prepare(`${SQL_ORC} WHERE o.id = ?`).bind(id).first<Orcamento>();
   if (!orc) throw new ErroNegocio(404, 'Orçamento não encontrado.');
   const { results: itens } = await db.prepare(SQL_ITENS_ORC).bind(id).all<ItemOrc>();
-  return { ...orc, numero: numeroOrcamento(orc as any), itens, totais: calcularTotais(orc, itens) };
+  const totais = calcularTotais(orc, itens);
+  const hoje = hojeBR();
+  const [cond, prazo] = await Promise.all([
+    orc.condicao_pagamento_id ? db.prepare('SELECT * FROM condicoes_pagamento WHERE id = ?').bind(orc.condicao_pagamento_id).first<Condicao>() : null,
+    orc.prazo_entrega_id ? db.prepare('SELECT * FROM prazos_entrega WHERE id = ?').bind(orc.prazo_entrega_id).first<Prazo>() : null,
+  ]);
+  return {
+    ...orc,
+    numero: numeroOrcamento(orc as any),
+    itens,
+    totais,
+    /** Parcelas e previsão considerando aprovação hoje (usadas na proposta e na aprovação). */
+    parcelas_sugeridas: cond ? gerarParcelas(cond, totais.total_centavos, hoje) : [],
+    previsao_sugerida: prazo ? preverEntrega(prazo, hoje) : null,
+  };
+}
+
+/** Mantém os textos da proposta coerentes com a condição e o prazo escolhidos. */
+async function textosCondicao(db: D1Database, condicaoId: number | null, prazoId: number | null) {
+  const [cond, prazo] = await Promise.all([
+    condicaoId ? db.prepare('SELECT * FROM condicoes_pagamento WHERE id = ?').bind(condicaoId).first<Condicao>() : null,
+    prazoId ? db.prepare('SELECT * FROM prazos_entrega WHERE id = ?').bind(prazoId).first<Prazo>() : null,
+  ]);
+  if (condicaoId && !cond) throw new ErroNegocio(400, 'Condição de pagamento não encontrada.');
+  if (prazoId && !prazo) throw new ErroNegocio(400, 'Prazo de entrega não encontrado.');
+  return { condicoes_pagamento: cond ? descreverCondicao(cond) : null, prazo_entrega: prazo ? prazo.nome : null };
 }
 
 function exigirEditavel(orc: Orcamento) {
@@ -202,14 +233,19 @@ export const rotasOrcamentos = new Hono<AppEnv>()
     const cli = await db.prepare('SELECT id FROM clientes WHERE id = ? AND ativo = 1').bind(d.cliente_id).first();
     if (!cli) throw new ErroNegocio(400, 'Cliente não encontrado ou inativo.');
     const cfg = await lerConfiguracoes(db);
-    const ano = new Date().getFullYear();
-    const validade = new Date(Date.now() + Number(cfg.validade_dias || 15) * 86_400_000).toISOString().slice(0, 10);
+    const ano = Number(hojeBR().slice(0, 4));
+    const validade = somarDias(hojeBR(), Number(cfg.validade_dias || 15));
+    const condId = Number(cfg.condicao_padrao_id) || null;
+    const prazoId = Number(cfg.prazo_padrao_id) || null;
+    const textos = await textosCondicao(db, condId, prazoId).catch(() => ({ condicoes_pagamento: null, prazo_entrega: null }));
     const novo = await db
       .prepare(
-        `INSERT INTO orcamentos (ano, seq, cliente_id, obra_nome, obra_endereco, validade, markup_percentual, condicoes_pagamento, prazo_entrega, observacoes, vendedor_id)
-         VALUES (?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM orcamentos WHERE ano = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+        `INSERT INTO orcamentos (ano, seq, cliente_id, obra_nome, obra_endereco, validade, markup_percentual, condicao_pagamento_id, prazo_entrega_id,
+           condicoes_pagamento, prazo_entrega, observacoes, vendedor_id)
+         VALUES (?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM orcamentos WHERE ano = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
       )
-      .bind(ano, ano, d.cliente_id, d.obra_nome, d.obra_endereco, validade, Number(cfg.markup_padrao || 0), cfg.condicoes_padrao || null, cfg.prazo_padrao || null, cfg.observacoes_proposta || null, c.get('usuario').id)
+      .bind(ano, ano, d.cliente_id, d.obra_nome, d.obra_endereco, validade, Number(cfg.markup_padrao || 0), condId, prazoId,
+        textos.condicoes_pagamento, textos.prazo_entrega, cfg.observacoes_proposta || null, c.get('usuario').id)
       .first<Orcamento>();
     await auditar(c, 'criar', novo!.id, undefined, novo).run();
     return c.json(novo, 201);
@@ -223,7 +259,8 @@ export const rotasOrcamentos = new Hono<AppEnv>()
     const antes = await db.prepare('SELECT * FROM orcamentos WHERE id = ?').bind(id).first<Orcamento>();
     if (!antes) throw new ErroNegocio(404, 'Orçamento não encontrado.');
     exigirEditavel(antes);
-    const d = esquemaCabecalho.parse(await c.req.json());
+    const entrada = esquemaCabecalho.parse(await c.req.json());
+    const d = { ...entrada, ...(await textosCondicao(db, entrada.condicao_pagamento_id, entrada.prazo_entrega_id)) };
     const cols = Object.keys(d) as (keyof typeof d)[];
     const ops = [
       db.prepare(`UPDATE orcamentos SET ${cols.map((k) => `${k} = ?`).join(', ')}, atualizado_em = ${AGORA} WHERE id = ?`).bind(...cols.map((k) => d[k]), id),
@@ -360,20 +397,22 @@ export const rotasOrcamentos = new Hono<AppEnv>()
     let seq = orc.seq;
     let revisao: number;
     if (orc.status === 'aprovado') {
-      ano = new Date().getFullYear();
+      ano = Number(hojeBR().slice(0, 4));
       seq = (await db.prepare('SELECT COALESCE(MAX(seq), 0) + 1 AS n FROM orcamentos WHERE ano = ?').bind(ano).first<{ n: number }>())!.n;
       revisao = 0;
     } else {
       revisao = (await db.prepare('SELECT MAX(revisao) + 1 AS n FROM orcamentos WHERE ano = ? AND seq = ?').bind(ano, seq).first<{ n: number }>())!.n;
     }
     const cfg = await lerConfiguracoes(db);
-    const validade = new Date(Date.now() + Number(cfg.validade_dias || 15) * 86_400_000).toISOString().slice(0, 10);
+    const validade = somarDias(hojeBR(), Number(cfg.validade_dias || 15));
     const novo = await db
       .prepare(
         `INSERT INTO orcamentos (ano, seq, revisao, origem_id, cliente_id, obra_nome, obra_endereco, validade, cor_id, markup_percentual,
-           desconto_percentual, frete_centavos, instalacao_centavos, condicoes_pagamento, prazo_entrega, observacoes, observacoes_internas, vendedor_id)
+           desconto_percentual, frete_centavos, instalacao_centavos, condicao_pagamento_id, prazo_entrega_id, condicoes_pagamento, prazo_entrega,
+           observacoes, observacoes_internas, vendedor_id)
          SELECT ?, ?, ?, id, cliente_id, obra_nome, obra_endereco, ?, cor_id,
-           markup_percentual, desconto_percentual, frete_centavos, instalacao_centavos, condicoes_pagamento, prazo_entrega, observacoes, observacoes_internas, ?
+           markup_percentual, desconto_percentual, frete_centavos, instalacao_centavos, condicao_pagamento_id, prazo_entrega_id,
+           condicoes_pagamento, prazo_entrega, observacoes, observacoes_internas, ?
          FROM orcamentos o WHERE id = ? RETURNING id`,
       )
       .bind(ano, seq, revisao, validade, c.get('usuario').id, id)
@@ -423,7 +462,7 @@ export const rotasOrcamentos = new Hono<AppEnv>()
       throw new ErroNegocio(400, `A soma das parcelas (${(soma / 100).toFixed(2)}) é diferente do total do orçamento (${(orc.totais.total_centavos / 100).toFixed(2)}).`);
     for (const p of d.parcelas) if (p.gatilho === 'data' && !p.vencimento) throw new ErroNegocio(400, `Informe o vencimento da parcela "${p.descricao}".`);
 
-    const ano = new Date().getFullYear();
+    const ano = Number(hojeBR().slice(0, 4));
     const u = c.get('usuario');
     const pedido = await db
       .prepare(
@@ -433,7 +472,7 @@ export const rotasOrcamentos = new Hono<AppEnv>()
       .bind(ano, ano, id, orc.cliente_id, orc.obra_nome, orc.obra_endereco, d.previsao_entrega, orc.totais.total_centavos, orc.totais.custo_centavos)
       .first<{ id: number; seq: number; ano: number }>();
     const pid = pedido!.id;
-    const hoje = new Date().toISOString().slice(0, 10);
+    const hoje = hojeBR();
     await db.batch([
       db.prepare(`UPDATE orcamentos SET status = 'aprovado', atualizado_em = ${AGORA} WHERE id = ?`).bind(id),
       // Outras revisões abertas do mesmo orçamento são canceladas.
@@ -445,9 +484,10 @@ export const rotasOrcamentos = new Hono<AppEnv>()
           .prepare('INSERT INTO pedido_parcelas (pedido_id, ordem, descricao, valor_centavos, vencimento, gatilho) VALUES (?, ?, ?, ?, ?, ?)')
           .bind(pid, i, p.descricao, p.valor_centavos, p.vencimento ?? (p.gatilho === 'aprovacao' ? hoje : null), p.gatilho),
       ),
+      receberDasParcelas(db, pid),
       db
         .prepare('INSERT INTO pedido_historico (pedido_id, status, anotacao, usuario_id, usuario_nome) VALUES (?, ?, ?, ?, ?)')
-        .bind(pid, 'medicao', `Pedido gerado a partir do orçamento ${orc.numero}.`, u.id, u.nome),
+        .bind(pid, 'medicao', `Pedido gerado a partir do orçamento ${orc.numero}. Parcelas lançadas em contas a receber.`, u.id, u.nome),
       auditar(c, 'aprovar', id, { status: orc.status }, { status: 'aprovado', pedido_id: pid, parcelas: d.parcelas }),
     ]);
     return c.json({ pedido_id: pid }, 201);

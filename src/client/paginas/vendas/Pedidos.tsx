@@ -25,7 +25,7 @@ interface Pedido {
 }
 
 interface Detalhe extends Pedido {
-  parcelas: { id: number; descricao: string; valor_centavos: number; vencimento: string | null; gatilho: string }[];
+  parcelas: { id: number; descricao: string; valor_centavos: number; vencimento: string | null; gatilho: string; lancamento_id: number | null; situacao: string | null; pago_centavos: number | null }[];
   historico: { id: number; status: string | null; anotacao: string | null; usuario_nome: string; criado_em: string }[];
   orcamento: Orc;
 }
@@ -227,12 +227,20 @@ export function PedidoDetalhe() {
             <ul className="lista-parcelas">
               {p.parcelas.map((pc) => (
                 <li key={pc.id}>
-                  <div><strong>{pc.descricao}</strong><small className="linha2">{pc.vencimento ? `Vence ${dataBR(pc.vencimento)}` : GATILHO[pc.gatilho]}</small></div>
-                  <span>{dinheiro(pc.valor_centavos)}</span>
+                  <div>
+                    <strong>{pc.descricao}</strong>
+                    <small className="linha2">{pc.vencimento ? `Vence ${dataBR(pc.vencimento)}` : GATILHO[pc.gatilho]}</small>
+                  </div>
+                  <span className="direita">
+                    {dinheiro(pc.valor_centavos)}
+                    <small className={`linha2 ${pc.situacao === 'pago' ? 'texto-ok' : ''}`}>
+                      {pc.situacao === 'pago' ? 'Recebido ✓' : pc.situacao === 'parcial' ? `Recebido ${dinheiro(pc.pago_centavos)}` : pc.situacao === 'cancelado' ? 'Cancelado' : 'A receber'}
+                    </small>
+                  </span>
                 </li>
               ))}
             </ul>
-            <p className="suave pequeno">Os recebimentos serão controlados no módulo financeiro (Etapa 4).</p>
+            {eu.permissoes.financeiro && <Link className="pequeno" to="/financeiro/receber">Ver no contas a receber →</Link>}
           </section>
           <section className="cartao">
             <h2>Custo orçado</h2>

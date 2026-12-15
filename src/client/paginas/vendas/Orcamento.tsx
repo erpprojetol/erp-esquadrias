@@ -58,6 +58,12 @@ export interface Orc {
   instalacao_centavos: number;
   condicoes_pagamento: string | null;
   prazo_entrega: string | null;
+  condicao_pagamento_id: number | null;
+  prazo_entrega_id: number | null;
+  condicao_nome: string | null;
+  prazo_nome: string | null;
+  parcelas_sugeridas: { descricao: string; valor_centavos: number; gatilho: string; vencimento: string | null }[];
+  previsao_sugerida: string | null;
   observacoes: string | null;
   observacoes_internas: string | null;
   motivo_recusa: string | null;
@@ -77,6 +83,8 @@ export function Orcamento() {
   const [orc, setOrc] = useState<Orc | null>(null);
   const [cores, setCores] = useState<Opcao[]>([]);
   const [tipologias, setTipologias] = useState<Opcao[]>([]);
+  const [condicoes, setCondicoes] = useState<Opcao[]>([]);
+  const [prazos, setPrazos] = useState<Opcao[]>([]);
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null);
   const [itemAberto, setItemAberto] = useState<ItemOrc | 'novo' | null>(null);
   const [aprovar, setAprovar] = useState(false);
@@ -88,6 +96,8 @@ export function Orcamento() {
     carregar();
     api.get<Opcao[]>('/cadastros/cores?situacao=ativos').then(setCores);
     api.get<Opcao[]>('/cadastros/tipologias?situacao=ativos').then(setTipologias);
+    api.get<Opcao[]>('/cadastros/condicoes?situacao=ativos').then(setCondicoes);
+    api.get<Opcao[]>('/cadastros/prazos?situacao=ativos').then(setPrazos);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
@@ -194,14 +204,14 @@ export function Orcamento() {
               <button className="secundario" onClick={() => setDadosAbertos(!dadosAbertos)}>{dadosAbertos ? 'Fechar' : editavel ? 'Editar' : 'Ver'}</button>
             </div>
             {dadosAbertos ? (
-              <DadosOrcamento orc={orc} cores={cores} editavel={editavel} aoSalvar={(o) => { setOrc(o); setDadosAbertos(false); setMsg({ tipo: 'ok', texto: 'Dados salvos.' }); }} />
+              <DadosOrcamento orc={orc} cores={cores} condicoes={condicoes} prazos={prazos} editavel={editavel} aoSalvar={(o) => { setOrc(o); setDadosAbertos(false); setMsg({ tipo: 'ok', texto: 'Dados salvos.' }); }} />
             ) : (
               <dl className="dados-resumo">
                 <div><dt>Obra</dt><dd>{orc.obra_nome || '—'}{orc.obra_endereco && <small className="linha2">{orc.obra_endereco}</small>}</dd></div>
                 <div><dt>Cor padrão</dt><dd>{orc.cor_nome || '—'}</dd></div>
                 <div><dt>Margem padrão</dt><dd>{numero(orc.markup_percentual)}% sobre o custo</dd></div>
-                <div><dt>Pagamento</dt><dd>{orc.condicoes_pagamento || '—'}</dd></div>
-                <div><dt>Prazo</dt><dd>{orc.prazo_entrega || '—'}</dd></div>
+                <div><dt>Pagamento</dt><dd>{orc.condicao_nome || orc.condicoes_pagamento || '—'}</dd></div>
+                <div><dt>Prazo de entrega</dt><dd>{orc.prazo_nome || orc.prazo_entrega || '—'}</dd></div>
                 {orc.observacoes_internas && <div><dt>Obs. internas</dt><dd>{orc.observacoes_internas}</dd></div>}
               </dl>
             )}
@@ -222,6 +232,17 @@ export function Orcamento() {
             </div>
             <small>Antes de impostos e despesas fixas. Só aparece aqui, nunca na proposta.</small>
           </div>
+          {orc.parcelas_sugeridas.length > 0 && orc.status !== 'aprovado' && (
+            <div className="parcelas-previa">
+              <h3>{orc.condicao_nome}</h3>
+              {orc.parcelas_sugeridas.map((pc, k) => (
+                <div key={k} className="linha-total">
+                  <span>{pc.descricao}<small className="linha2">{pc.vencimento ? (pc.gatilho === 'aprovacao' ? 'na aprovação' : `se aprovado hoje: ${dataBR(pc.vencimento)}`) : pc.gatilho === 'entrega' ? 'na entrega' : 'após a instalação'}</small></span>
+                  <span>{dinheiro(pc.valor_centavos)}</span>
+                </div>
+              ))}
+            </div>
+          )}
           {orc.totais.area_m2 > 0 && <p className="suave pequeno">Área total: {numero(orc.totais.area_m2)} m² · {dinheiro(Math.round(orc.totais.total_centavos / orc.totais.area_m2))}/m²</p>}
         </aside>
       </div>
@@ -260,7 +281,7 @@ export function Totais({ t, desconto }: { t: Totais; desconto: number }) {
   );
 }
 
-function DadosOrcamento({ orc, cores, editavel, aoSalvar }: { orc: Orc; cores: Opcao[]; editavel: boolean; aoSalvar: (o: Orc) => void }) {
+function DadosOrcamento({ orc, cores, condicoes, prazos, editavel, aoSalvar }: { orc: Orc; cores: Opcao[]; condicoes: Opcao[]; prazos: Opcao[]; editavel: boolean; aoSalvar: (o: Orc) => void }) {
   const [f, setF] = useState({
     obra_nome: orc.obra_nome ?? '',
     obra_endereco: orc.obra_endereco ?? '',
@@ -270,8 +291,8 @@ function DadosOrcamento({ orc, cores, editavel, aoSalvar }: { orc: Orc; cores: O
     desconto: numeroParaTexto(orc.desconto_percentual),
     frete: centavosParaTexto(orc.frete_centavos),
     instalacao: centavosParaTexto(orc.instalacao_centavos),
-    condicoes_pagamento: orc.condicoes_pagamento ?? '',
-    prazo_entrega: orc.prazo_entrega ?? '',
+    condicao_pagamento_id: orc.condicao_pagamento_id ? String(orc.condicao_pagamento_id) : '',
+    prazo_entrega_id: orc.prazo_entrega_id ? String(orc.prazo_entrega_id) : '',
     observacoes: orc.observacoes ?? '',
     observacoes_internas: orc.observacoes_internas ?? '',
   });
@@ -297,8 +318,8 @@ function DadosOrcamento({ orc, cores, editavel, aoSalvar }: { orc: Orc; cores: O
           desconto_percentual: desconto,
           frete_centavos: frete,
           instalacao_centavos: instalacao,
-          condicoes_pagamento: f.condicoes_pagamento,
-          prazo_entrega: f.prazo_entrega,
+          condicao_pagamento_id: f.condicao_pagamento_id ? Number(f.condicao_pagamento_id) : null,
+          prazo_entrega_id: f.prazo_entrega_id ? Number(f.prazo_entrega_id) : null,
           observacoes: f.observacoes,
           observacoes_internas: f.observacoes_internas,
         }),
@@ -326,8 +347,22 @@ function DadosOrcamento({ orc, cores, editavel, aoSalvar }: { orc: Orc; cores: O
         <label className="campo terco"><span>Desconto (%)</span><input value={f.desconto} onChange={set('desconto')} inputMode="decimal" /></label>
         <label className="campo terco"><span>Instalação (R$)</span><input value={f.instalacao} onChange={set('instalacao')} inputMode="decimal" placeholder="0,00" /></label>
         <label className="campo terco"><span>Frete (R$)</span><input value={f.frete} onChange={set('frete')} inputMode="decimal" placeholder="0,00" /></label>
-        <label className="campo inteira"><span>Condições de pagamento</span><input value={f.condicoes_pagamento} onChange={set('condicoes_pagamento')} maxLength={1000} /></label>
-        <label className="campo inteira"><span>Prazo de entrega</span><input value={f.prazo_entrega} onChange={set('prazo_entrega')} maxLength={300} /></label>
+        <label className="campo metade">
+          <span>Condição de pagamento</span>
+          <select value={f.condicao_pagamento_id} onChange={set('condicao_pagamento_id')}>
+            <option value="">—</option>
+            {condicoes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+          </select>
+          <small>As parcelas são geradas automaticamente na aprovação.</small>
+        </label>
+        <label className="campo metade">
+          <span>Prazo de entrega</span>
+          <select value={f.prazo_entrega_id} onChange={set('prazo_entrega_id')}>
+            <option value="">—</option>
+            {prazos.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+          </select>
+          <small>Define a previsão de entrega do pedido.</small>
+        </label>
         <label className="campo inteira"><span>Observações (aparecem na proposta)</span><textarea value={f.observacoes} onChange={set('observacoes')} rows={3} maxLength={2000} /></label>
         <label className="campo inteira"><span>Observações internas (só no sistema)</span><textarea value={f.observacoes_internas} onChange={set('observacoes_internas')} rows={2} maxLength={2000} /></label>
       </fieldset>
@@ -518,12 +553,16 @@ function AprovarModal({ orc, aoFechar, aoAprovar }: { orc: Orc; aoFechar: () => 
     return vals;
   };
   const iniciais = dividir([50, 30, 20]);
-  const [parcelas, setParcelas] = useState([
-    { descricao: 'Sinal', valor: centavosParaTexto(iniciais[0]), gatilho: 'aprovacao', vencimento: '' },
-    { descricao: 'Na entrega', valor: centavosParaTexto(iniciais[1]), gatilho: 'entrega', vencimento: '' },
-    { descricao: 'Após a instalação', valor: centavosParaTexto(iniciais[2]), gatilho: 'instalacao', vencimento: '' },
-  ]);
-  const [previsao, setPrevisao] = useState('');
+  const [parcelas, setParcelas] = useState(
+    orc.parcelas_sugeridas.length
+      ? orc.parcelas_sugeridas.map((pc) => ({ descricao: pc.descricao, valor: centavosParaTexto(pc.valor_centavos), gatilho: pc.gatilho, vencimento: pc.gatilho === 'data' ? pc.vencimento ?? '' : '' }))
+      : [
+          { descricao: 'Sinal', valor: centavosParaTexto(iniciais[0]), gatilho: 'aprovacao', vencimento: '' },
+          { descricao: 'Na entrega', valor: centavosParaTexto(iniciais[1]), gatilho: 'entrega', vencimento: '' },
+          { descricao: 'Após a instalação', valor: centavosParaTexto(iniciais[2]), gatilho: 'instalacao', vencimento: '' },
+        ],
+  );
+  const [previsao, setPrevisao] = useState(orc.previsao_sugerida ?? '');
   const [erro, setErro] = useState<string | null>(null);
   const soma = parcelas.reduce((s, p) => s + (lerDinheiro(p.valor) || 0), 0);
   const diferenca = total - soma;
@@ -555,7 +594,11 @@ function AprovarModal({ orc, aoFechar, aoAprovar }: { orc: Orc; aoFechar: () => 
         </>
       }
     >
-      <p>Total aprovado: <strong>{dinheiro(total)}</strong>. Defina como o cliente vai pagar. Essas parcelas viram contas a receber no módulo financeiro.</p>
+      <p>
+        Total aprovado: <strong>{dinheiro(total)}</strong>.
+        {orc.condicao_nome ? <> Parcelas geradas pela condição <strong>{orc.condicao_nome}</strong>; ajuste se o cliente negociou diferente.</> : ' Defina como o cliente vai pagar.'}{' '}
+        Elas entram no contas a receber.
+      </p>
       {erro && <div className="aviso erro">{erro}</div>}
       <table className="tabela parcelas">
         <thead><tr><th>Parcela</th><th>Quando</th><th>Vencimento</th><th className="direita">Valor (R$)</th><th /></tr></thead>
@@ -584,8 +627,8 @@ function AprovarModal({ orc, aoFechar, aoAprovar }: { orc: Orc; aoFechar: () => 
           {diferenca === 0 ? 'Soma confere ✓' : `${diferenca > 0 ? 'Faltam' : 'Sobram'} ${dinheiro(Math.abs(diferenca))}`}
         </span>
       </div>
-      <label className="campo" style={{ maxWidth: 260, marginTop: '1rem' }}>
-        <span>Previsão de entrega</span>
+      <label className="campo" style={{ maxWidth: 320, marginTop: '1rem' }}>
+        <span>Previsão de entrega{orc.prazo_nome && ` (${orc.prazo_nome})`}</span>
         <input type="date" value={previsao} onChange={(e) => setPrevisao(e.target.value)} />
       </label>
     </Modal>

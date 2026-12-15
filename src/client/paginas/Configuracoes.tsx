@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, ErroApi } from '../api';
 
-const CAMPOS: { chave: string; rotulo: string; ajuda?: string; tipo?: 'textarea' }[] = [
+const CAMPOS: { chave: string; rotulo: string; ajuda?: string; tipo?: 'textarea' | 'condicao' | 'prazo' }[] = [
   { chave: 'markup_padrao', rotulo: 'Margem padrão (% sobre o custo)', ajuda: 'Usada em todo orçamento novo. Ex.: 80 = preço é o custo + 80%.' },
   { chave: 'validade_dias', rotulo: 'Validade da proposta (dias)' },
-  { chave: 'condicoes_padrao', rotulo: 'Condições de pagamento padrão', tipo: 'textarea' },
-  { chave: 'prazo_padrao', rotulo: 'Prazo de entrega padrão' },
+  { chave: 'condicao_padrao_id', rotulo: 'Condição de pagamento padrão', tipo: 'condicao' },
+  { chave: 'prazo_padrao_id', rotulo: 'Prazo de entrega padrão', tipo: 'prazo' },
   { chave: 'observacoes_proposta', rotulo: 'Observações padrão da proposta', tipo: 'textarea' },
   { chave: 'empresa_nome', rotulo: 'Nome da empresa (rodapé da proposta)' },
   { chave: 'empresa_contato', rotulo: 'Contato da empresa (telefone, e-mail, site)' },
@@ -13,10 +13,14 @@ const CAMPOS: { chave: string; rotulo: string; ajuda?: string; tipo?: 'textarea'
 
 export function Configuracoes() {
   const [valores, setValores] = useState<Record<string, string> | null>(null);
+  const [listas, setListas] = useState<{ condicao: { id: number; nome: string }[]; prazo: { id: number; nome: string }[] }>({ condicao: [], prazo: [] });
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null);
 
   useEffect(() => {
     api.get<Record<string, string>>('/configuracoes').then(setValores);
+    Promise.all([api.get<any[]>('/cadastros/condicoes?situacao=ativos'), api.get<any[]>('/cadastros/prazos?situacao=ativos')]).then(([condicao, prazo]) =>
+      setListas({ condicao, prazo }),
+    );
   }, []);
 
   async function salvar(e: FormEvent) {
@@ -39,7 +43,12 @@ export function Configuracoes() {
         {CAMPOS.map((c) => (
           <label key={c.chave} className={`campo ${c.tipo === 'textarea' || c.chave.startsWith('empresa') ? 'inteira' : 'metade'}`}>
             <span>{c.rotulo}</span>
-            {c.tipo === 'textarea' ? (
+            {c.tipo === 'condicao' || c.tipo === 'prazo' ? (
+              <select value={valores[c.chave] ?? ''} onChange={(e) => setValores({ ...valores, [c.chave]: e.target.value })}>
+                <option value="">—</option>
+                {listas[c.tipo].map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
+              </select>
+            ) : c.tipo === 'textarea' ? (
               <textarea rows={3} value={valores[c.chave] ?? ''} onChange={(e) => setValores({ ...valores, [c.chave]: e.target.value })} />
             ) : (
               <input value={valores[c.chave] ?? ''} onChange={(e) => setValores({ ...valores, [c.chave]: e.target.value })} />

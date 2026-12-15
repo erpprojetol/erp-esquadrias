@@ -31,7 +31,7 @@ O GitHub Actions só roda os testes.
 ### 1. Criar o banco de dados (uma vez)
 
 No painel do Cloudflare: **Storage & databases → D1 → Create database**, com o nome `erp-esquadrias`.
-Copie o **Database ID** para `wrangler.jsonc`, no lugar de `00000000-0000-0000-0000-000000000000`.
+O **Database ID** fica em `wrangler.jsonc` (já configurado).
 
 ### 2. Comando de deploy (uma vez)
 

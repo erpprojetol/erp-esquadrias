@@ -20,7 +20,7 @@
       "binding": "DB",
       "database_name": "erp-esquadrias",
       // Substitua pelo ID gerado em: npx wrangler d1 create erp-esquadrias
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "1588b7e5-c13c-49de-a765-a36f31c86e41",
       "migrations_dir": "migrations"
     }
   ],

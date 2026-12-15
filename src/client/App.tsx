@@ -14,6 +14,8 @@ import { PedidoDetalhe, Pedidos } from './paginas/vendas/Pedidos';
 import { Configuracoes } from './paginas/Configuracoes';
 import { PainelFinanceiro } from './paginas/financeiro/Painel';
 import { Lancamentos } from './paginas/financeiro/Lancamentos';
+import { CustoPedido, CustosPedidos } from './paginas/gestao/Custos';
+import { DrePagina } from './paginas/gestao/Dre';
 import { CentrosCusto, CondicoesPagamento, ContasBancarias, PlanoContas, PrazosEntrega } from './paginas/financeiro/Contas';
 
 const ContextoEu = createContext<Eu | null>(null);
@@ -57,8 +59,13 @@ const MENU: { grupo: string; itens: ItemMenu[] }[] = [
       { caminho: '/financeiro/contas', rotulo: 'Contas bancárias', modulo: 'financeiro' },
       { caminho: '/financeiro/plano-contas', rotulo: 'Plano de contas', modulo: 'financeiro' },
       { caminho: '/financeiro/centros', rotulo: 'Centros de custo', modulo: 'financeiro' },
-      { caminho: '/custos', rotulo: 'Custo por pedido', modulo: 'custos', etapa: 5 },
-      { caminho: '/dre', rotulo: 'DRE', modulo: 'dre', etapa: 6 },
+    ],
+  },
+  {
+    grupo: 'Resultados',
+    itens: [
+      { caminho: '/dre', rotulo: 'DRE', modulo: 'dre' },
+      { caminho: '/custos', rotulo: 'Custo por pedido', modulo: 'custos' },
     ],
   },
   {
@@ -171,6 +178,13 @@ export function App() {
                 <Route path="/financeiro/centros" element={<CentrosCusto />} />
               </>
             )}
+            {eu.permissoes.custos && (
+              <>
+                <Route path="/custos" element={<CustosPedidos />} />
+                <Route path="/custos/:id" element={<CustoPedido />} />
+              </>
+            )}
+            {eu.permissoes.dre && <Route path="/dre" element={<DrePagina />} />}
             {eu.permissoes.configuracoes && <Route path="/configuracoes" element={<Configuracoes />} />}
             {eu.permissoes.usuarios && <Route path="/usuarios" element={<Usuarios />} />}
             {eu.permissoes.auditoria && <Route path="/auditoria" element={<Auditoria />} />}

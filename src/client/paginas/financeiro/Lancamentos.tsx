@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api, ErroApi } from '../../api';
 import { useEu } from '../../App';
 import { centavosParaTexto, dinheiro, lerDinheiro } from '../../formato';
@@ -107,6 +107,16 @@ export function Lancamentos({ tipo }: { tipo: Tipo }) {
   const [aberto, setAberto] = useState<Lancamento | 'novo' | null>(null);
   const [baixar, setBaixar] = useState<Lancamento | null>(null);
   const opcoes = useOpcoes();
+  const [params, setParams] = useSearchParams();
+  const [pedidoInicial, setPedidoInicial] = useState<string>('');
+  useEffect(() => {
+    if (params.get('novo') && podeEscrever) {
+      setPedidoInicial(params.get('pedido') ?? '');
+      setAberto('novo');
+      setParams({}, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const carregar = () => {
     const q = new URLSearchParams({ tipo, situacao, ...(busca ? { busca } : {}), ...(de ? { de } : {}), ...(ate ? { ate } : {}) });
@@ -211,6 +221,7 @@ export function Lancamentos({ tipo }: { tipo: Tipo }) {
         <LancamentoModal
           tipo={tipo}
           id={aberto === 'novo' ? null : aberto.id}
+          pedidoInicial={aberto === 'novo' ? pedidoInicial : ''}
           opcoes={opcoes}
           podeEscrever={podeEscrever}
           aoFechar={() => setAberto(null)}
@@ -226,6 +237,7 @@ export function Lancamentos({ tipo }: { tipo: Tipo }) {
 function LancamentoModal(p: {
   tipo: Tipo;
   id: number | null;
+  pedidoInicial?: string;
   opcoes: ReturnType<typeof useOpcoes>;
   podeEscrever: boolean;
   aoFechar: () => void;
@@ -235,7 +247,7 @@ function LancamentoModal(p: {
   const receber = p.tipo === 'receber';
   const [l, setL] = useState<(Lancamento & { baixas: Baixa[] }) | null>(null);
   const [f, setF] = useState({
-    descricao: '', pessoa_id: '', pedido_id: '', categoria_id: '', centro_custo_id: '', conta_bancaria_id: '',
+    descricao: '', pessoa_id: '', pedido_id: p.pedidoInicial ?? '', categoria_id: '', centro_custo_id: '', conta_bancaria_id: '',
     valor: '', vencimento: hojeLocal(), competencia: '', documento: '', observacoes: '',
     repetir: 'nao', vezes: '2', intervalo: 'mensal', quitar: false, conta_quitar: '', forma: 'pix',
   });

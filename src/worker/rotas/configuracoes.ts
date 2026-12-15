@@ -9,6 +9,7 @@ const CHAVES = {
   validade_dias: z.string().regex(/^\d{1,3}$/, 'Informe o número de dias'),
   condicao_padrao_id: z.string().regex(/^\d*$/),
   prazo_padrao_id: z.string().regex(/^\d*$/),
+  aliquota_impostos: z.string().regex(/^\d{1,2}([.,]\d{1,2})?$/, 'Informe um percentual').transform((v) => v.replace(',', '.')),
   empresa_nome: z.string().min(1).max(200),
   empresa_contato: z.string().max(500),
   observacoes_proposta: z.string().max(2000),

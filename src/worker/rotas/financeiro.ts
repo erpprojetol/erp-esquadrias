@@ -39,6 +39,10 @@ const esquemaCategoria = z
     nome: z.string().trim().min(2, 'Informe o nome').max(120),
     tipo: z.enum(['receita', 'despesa']),
     grupo: z.enum(GRUPOS),
+    linha_custo: z
+      .union([z.enum(['perfis', 'vidros', 'ferragens', 'insumos', 'mao_obra', 'obra', 'comissoes', 'outros']), z.literal('')])
+      .nullish()
+      .transform((v) => (v ? v : null)),
     observacoes: txt(1000),
   })
   .strict()

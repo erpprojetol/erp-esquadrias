@@ -246,7 +246,7 @@ export function PedidoDetalhe() {
             <h2>Custo orçado</h2>
             <div className="linha-total"><span>Custo</span><span>{dinheiro(p.custo_orcado_centavos)}</span></div>
             <div className="linha-total"><span>Margem prevista</span><span>{dinheiro(p.valor_total_centavos - p.custo_orcado_centavos)}</span></div>
-            <p className="suave pequeno">O custo realizado será comparado a este na Etapa 5.</p>
+            {eu.permissoes.custos && <Link className="pequeno" to={`/custos/${p.id}`}>Ver orçado × realizado →</Link>}
           </section>
         </aside>
       </div>

@@ -171,6 +171,15 @@ export function PlanoContas() {
         { nome: 'nome', rotulo: 'Nome', obrigatorio: true, largura: 'inteira' },
         { nome: 'tipo', rotulo: 'Tipo', tipo: 'selecao', obrigatorio: true, opcoes: [{ valor: 'receita', rotulo: 'Receita' }, { valor: 'despesa', rotulo: 'Despesa' }] },
         { nome: 'grupo', rotulo: 'Grupo na DRE', tipo: 'selecao', obrigatorio: true, opcoes: opcoes(GRUPOS) },
+        {
+          nome: 'linha_custo',
+          rotulo: 'Linha no custo por pedido',
+          tipo: 'selecao',
+          largura: 'inteira',
+          ajuda: 'Para despesas ligadas a um pedido: com qual parte do custo orçado ela é comparada',
+          mostrarSe: (v) => v.tipo === 'despesa',
+          opcoes: opcoes({ perfis: 'Perfis', vidros: 'Vidros', ferragens: 'Ferragens e acessórios', insumos: 'Insumos e frete', mao_obra: 'Mão de obra e instalação', obra: 'Despesas de obra', comissoes: 'Comissões', outros: 'Outros' }),
+        },
         { nome: 'observacoes', rotulo: 'Observações', tipo: 'textarea', largura: 'inteira' },
       ]}
       colunas={[

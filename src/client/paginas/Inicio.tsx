@@ -5,8 +5,8 @@ const ETAPAS = [
   { n: 2, nome: 'Cadastros', desc: 'Clientes, fornecedores, materiais e tipologias', feito: true },
   { n: 3, nome: 'Orçamentos e pedidos', desc: 'Proposta, aprovação, parcelas e andamento', feito: true },
   { n: 4, nome: 'Financeiro', desc: 'Pagar e receber, fluxo de caixa, conciliação', feito: true },
-  { n: 5, nome: 'Custo por pedido', desc: 'Orçado × realizado e margem real' },
-  { n: 6, nome: 'DRE', desc: 'Resultado gerencial e por pedido' },
+  { n: 5, nome: 'Custo por pedido', desc: 'Orçado × realizado e margem real', feito: true },
+  { n: 6, nome: 'DRE', desc: 'Resultado gerencial e por pedido', feito: true },
 ];
 
 function saudacao() {

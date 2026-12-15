@@ -4,6 +4,7 @@ import { api, ErroApi } from '../api';
 const CAMPOS: { chave: string; rotulo: string; ajuda?: string; tipo?: 'textarea' | 'condicao' | 'prazo' }[] = [
   { chave: 'markup_padrao', rotulo: 'Margem padrão (% sobre o custo)', ajuda: 'Usada em todo orçamento novo. Ex.: 80 = preço é o custo + 80%.' },
   { chave: 'validade_dias', rotulo: 'Validade da proposta (dias)' },
+  { chave: 'aliquota_impostos', rotulo: 'Impostos sobre vendas (% médio)', ajuda: 'Ex.: alíquota efetiva do Simples. Usado para estimar a margem real de cada pedido.' },
   { chave: 'condicao_padrao_id', rotulo: 'Condição de pagamento padrão', tipo: 'condicao' },
   { chave: 'prazo_padrao_id', rotulo: 'Prazo de entrega padrão', tipo: 'prazo' },
   { chave: 'observacoes_proposta', rotulo: 'Observações padrão da proposta', tipo: 'textarea' },

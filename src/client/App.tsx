@@ -2,13 +2,14 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import {
   AppWindow, ArrowDownLeft, ArrowUpRight, ChartColumn, ChevronsUpDown, Columns3, FileText, Keyboard, Landmark, Layers,
-  LayoutDashboard, LogOut, Coins, KeyRound, Search, Settings, TrendingUp, Truck, Users, Wallet,
+  LayoutDashboard, LogOut, Coins, GraduationCap, UserPlus, KeyRound, Search, Settings, TrendingUp, Users, Wallet,
 } from 'lucide-react';
 import { api, type Eu } from './api';
 import { Login, type ModoLogin } from './paginas/Login';
 import { Inicio } from './paginas/Inicio';
 import { EmBreve } from './paginas/EmBreve';
-import { Clientes, Fornecedores, Materiais, Tipologias } from './paginas/cadastros/Cadastros';
+import { Materiais, Tipologias } from './paginas/cadastros/Cadastros';
+import { Contatos } from './paginas/cadastros/Contatos';
 import { ComposicaoTipologia } from './paginas/cadastros/ComposicaoTipologia';
 import { Orcamentos } from './paginas/vendas/Orcamentos';
 import { Orcamento } from './paginas/vendas/Orcamento';
@@ -16,12 +17,14 @@ import { Proposta } from './paginas/vendas/Proposta';
 import { PedidoDetalhe, Pedidos } from './paginas/vendas/Pedidos';
 import { PainelFinanceiro } from './paginas/financeiro/Painel';
 import { AbrirLancamento, Lancamentos } from './paginas/financeiro/Lancamentos';
+import { RelatorioContas } from './paginas/financeiro/Relatorio';
 import { ContasBancarias } from './paginas/financeiro/Contas';
 import { CustoPedido, CustosPedidos } from './paginas/gestao/Custos';
 import { PaginaCustosProducao } from './paginas/gestao/CustosProducao';
 import { DrePagina } from './paginas/gestao/Dre';
 import { ConfiguracoesHub } from './paginas/ConfiguracoesHub';
 import { AjudaAtalhos, Paleta, useAtalhos } from './componentes/Paleta';
+import { Tutorial } from './componentes/Tutorial';
 import { Toasts } from './componentes/Toast';
 
 const ContextoEu = createContext<Eu | null>(null);
@@ -38,7 +41,7 @@ const MENU: { grupo: string; itens: ItemMenu[] }[] = [
       { caminho: '/orcamentos', rotulo: 'Orçamentos', icone: FileText, modulo: 'pedidos' },
       { caminho: '/pedidos', rotulo: 'Produção', icone: Columns3, modulo: 'pedidos' },
       { caminho: '/producao/custos', rotulo: 'Custos da produção', icone: Coins, modulo: 'custos' },
-      { caminho: '/cadastros/clientes', rotulo: 'Clientes', icone: Users, modulo: 'cadastros' },
+      { caminho: '/cadastros/clientes', rotulo: 'Clientes e fornecedores', icone: Users, modulo: 'cadastros' },
     ],
   },
   {
@@ -46,7 +49,6 @@ const MENU: { grupo: string; itens: ItemMenu[] }[] = [
     itens: [
       { caminho: '/cadastros/tipologias', rotulo: 'Tipologias', icone: AppWindow, modulo: 'cadastros' },
       { caminho: '/cadastros/materiais', rotulo: 'Materiais', icone: Layers, modulo: 'cadastros' },
-      { caminho: '/cadastros/fornecedores', rotulo: 'Fornecedores', icone: Truck, modulo: 'cadastros' },
     ],
   },
   {
@@ -107,6 +109,7 @@ function Casca({ aoSair }: { aoSair: () => void }) {
   const eu = useEu();
   const [paleta, setPaleta] = useState(false);
   const [ajuda, setAjuda] = useState(false);
+  const [tutorial, setTutorial] = useState(!!eu.mostrar_tutorial);
   const [menuUsuario, setMenuUsuario] = useState(false);
   const local = useLocation();
   const refUsuario = useRef<HTMLDivElement>(null);
@@ -158,6 +161,12 @@ function Casca({ aoSair }: { aoSair: () => void }) {
                 <NavLink to="/configuracoes/minha-conta" style={{ textDecoration: 'none' }}>
                   <button><KeyRound size={15} /> Alterar minha senha</button>
                 </NavLink>
+                <button onClick={() => { setMenuUsuario(false); setTutorial(true); }}><GraduationCap size={15} /> Tutorial do sistema</button>
+                {eu.usuario.perfil === 'admin' && (
+                  <NavLink to="/configuracoes/usuarios" style={{ textDecoration: 'none' }}>
+                    <button><UserPlus size={15} /> Usuários e acessos</button>
+                  </NavLink>
+                )}
                 <button onClick={() => { setMenuUsuario(false); abrirAjuda(); }}><Keyboard size={15} /> Atalhos de teclado</button>
                 <button onClick={aoSair}><LogOut size={15} /> Sair</button>
               </div>
@@ -179,8 +188,8 @@ function Casca({ aoSair }: { aoSair: () => void }) {
           <Route path="/" element={<Inicio />} />
           {eu.permissoes.cadastros && (
             <>
-              <Route path="/cadastros/clientes" element={<Clientes />} />
-              <Route path="/cadastros/fornecedores" element={<Fornecedores />} />
+              <Route path="/cadastros/clientes" element={<Contatos key="c" />} />
+              <Route path="/cadastros/fornecedores" element={<Contatos key="f" />} />
               <Route path="/cadastros/materiais" element={<Materiais />} />
               <Route path="/cadastros/tipologias" element={<Tipologias />} />
               <Route path="/cadastros/tipologias/:id" element={<ComposicaoTipologia />} />
@@ -201,6 +210,7 @@ function Casca({ aoSair }: { aoSair: () => void }) {
               <Route path="/financeiro/receber" element={<Lancamentos key="receber" tipo="receber" />} />
               <Route path="/financeiro/pagar" element={<Lancamentos key="pagar" tipo="pagar" />} />
               <Route path="/financeiro/lancamento/:id" element={<AbrirLancamento />} />
+              <Route path="/financeiro/relatorio" element={<RelatorioContas />} />
               <Route path="/financeiro/contas" element={<ContasBancarias />} />
             </>
           )}
@@ -228,6 +238,7 @@ function Casca({ aoSair }: { aoSair: () => void }) {
 
       {paleta && <Paleta aoFechar={() => setPaleta(false)} />}
       {ajuda && <AjudaAtalhos aoFechar={() => setAjuda(false)} />}
+      {tutorial && <Tutorial aoFechar={() => setTutorial(false)} />}
       <Toasts />
     </div>
   );

@@ -31,6 +31,7 @@ export type Acesso = 'escrita' | 'leitura' | null;
 export interface Eu {
   usuario: { id: number; email: string; nome: string; perfil: Perfil };
   trocar_senha: boolean;
+  mostrar_tutorial?: boolean;
   perfilRotulo: string;
   permissoes: Record<string, Acesso>;
 }

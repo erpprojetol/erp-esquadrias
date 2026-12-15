@@ -43,9 +43,16 @@ api.get('/eu', (c) => {
   return c.json({
     usuario: { id: u.id, email: u.email, nome: u.nome, perfil: u.perfil },
     trocar_senha: !!u.trocar_senha,
+    mostrar_tutorial: !u.tutorial_visto,
     perfilRotulo: PERFIS[u.perfil].rotulo,
     permissoes: permissoesDe(u.perfil),
   });
+});
+
+/** Marca o tutorial de boas-vindas como visto (só para o próprio usuário). */
+api.post('/eu/tutorial', async (c) => {
+  await c.env.DB.prepare('UPDATE usuarios SET tutorial_visto = 1 WHERE id = ?').bind(c.get('usuario').id).run();
+  return c.json({ ok: true });
 });
 
 api.route('/usuarios', rotasUsuarios);

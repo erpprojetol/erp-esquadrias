@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { AppEnv, Usuario } from '../tipos';
 import { exigirPermissao, ErroAcesso } from '../autenticacao';
 import { registrarAuditoria } from '../auditoria';
-import { gerarHash, senhaProvisoria } from '../lib/senha';
+import { gerarHash, senhaProvisoria, validarForcaSenha } from '../lib/senha';
 
 const perfil = z.enum(['admin', 'financeiro', 'comercial', 'producao']);
 
@@ -15,6 +15,9 @@ const novoUsuario = z.object({
   email: z.email().max(200).transform((s) => s.trim().toLowerCase()),
   nome: z.string().trim().min(2).max(120),
   perfil,
+  /** Opcional: o admin define a senha. Sem ela, o sistema gera uma provisória. */
+  senha: z.string().max(128).nullish(),
+  trocar_senha: z.boolean().default(true),
 });
 
 const alteracaoUsuario = z
@@ -39,13 +42,19 @@ export const rotasUsuarios = new Hono<AppEnv>()
     const db = c.env.DB;
     const existe = await db.prepare('SELECT id FROM usuarios WHERE email = ?').bind(dados.email).first();
     if (existe) return c.json({ erro: 'Já existe um usuário com este e-mail.' }, 409);
-    const provisoria = senhaProvisoria();
+    if (dados.senha) {
+      const fraca = validarForcaSenha(dados.senha);
+      if (fraca) return c.json({ erro: fraca, detalhes: [{ campo: 'senha', mensagem: fraca }] }, 400);
+    }
+    const senha = dados.senha || senhaProvisoria();
+    const trocar = dados.senha ? (dados.trocar_senha ? 1 : 0) : 1;
     const criado = await db
-      .prepare(`INSERT INTO usuarios (email, nome, perfil, senha_hash, trocar_senha) VALUES (?, ?, ?, ?, 1) RETURNING ${COLUNAS}`)
-      .bind(dados.email, dados.nome, dados.perfil, await gerarHash(provisoria))
+      .prepare(`INSERT INTO usuarios (email, nome, perfil, senha_hash, trocar_senha) VALUES (?, ?, ?, ?, ?) RETURNING ${COLUNAS}`)
+      .bind(dados.email, dados.nome, dados.perfil, await gerarHash(senha), trocar)
       .first<Usuario>();
     await registrarAuditoria(db, c.get('usuario'), c.req.raw, { acao: 'criar', entidade: 'usuarios', entidadeId: criado!.id, depois: criado }).run();
-    return c.json({ usuario: criado, senha_provisoria: provisoria }, 201);
+    // A senha só volta na resposta quando foi gerada pelo sistema (quem definiu já a conhece).
+    return c.json({ usuario: criado, senha_provisoria: dados.senha ? null : senha }, 201);
   })
 
   /** Gera nova senha provisória (ex.: o usuário esqueceu a senha) e derruba as sessões dele. */

@@ -20,6 +20,7 @@ export interface Usuario {
   perfil: Perfil;
   ativo: number;
   trocar_senha: number;
+  tutorial_visto?: number;
   ultimo_acesso?: string | null;
   criado_em: string;
   atualizado_em: string;

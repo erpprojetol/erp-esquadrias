@@ -582,3 +582,73 @@ input.direita { text-align: right; }
 .chips-total .meta { font-size: 0.8rem; padding: 2px 8px; }
 .chips-total .meta.total { background: var(--texto); color: #fff; border-color: var(--texto); }
 .filtros-linha select, .filtros-linha input { width: auto; max-width: 320px; }
+
+/* Clientes e fornecedores */
+.etiqueta-tipo { display: inline-flex; align-items: center; gap: 4px; font-size: 0.76rem; font-weight: 600; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--borda); background: var(--fundo); color: var(--texto-2); }
+.etiqueta-tipo.cliente { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+.etiqueta-tipo.fornecedor { background: #fdf4ec; border-color: #ecd3bb; color: #8a5a2b; }
+.escolha-tipo { display: grid; gap: 0.4rem; margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--borda); }
+.escolha-tipo > span { font-size: 0.82rem; font-weight: 600; color: var(--suave); }
+.escolha-tipo .segmentado button { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; }
+.escolha-tipo .segmentado button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* Relatório de contas (impressão) */
+.filtros-relatorio { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-end; flex: 1; }
+.filtros-relatorio label { display: grid; gap: 0.2rem; font-size: 0.76rem; color: var(--suave); font-weight: 550; margin: 0; }
+.filtros-relatorio input, .filtros-relatorio select { width: auto; }
+.filtros-relatorio .segmentado button { flex: none; padding: 0.4rem 0.8rem; }
+.barra-impressao .botao, .barra-impressao button { display: inline-flex; align-items: center; gap: 0.35rem; }
+.relatorio { max-width: 280mm; font-size: 9.5pt; }
+.relatorio .proposta-topo h1 { font-size: 1.3rem; }
+.relatorio-resumo { display: flex; gap: 0.6rem; margin: 1rem 0 1.1rem; flex-wrap: wrap; }
+.relatorio-resumo div { flex: 1 1 120px; border: 1px solid #e4e4e7; border-radius: 6px; padding: 0.5rem 0.7rem; }
+.relatorio-resumo span { display: block; font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.06em; color: #71717a; }
+.relatorio-resumo strong { font-size: 12pt; }
+.relatorio-resumo .destaque { background: #18181b; color: #fff; border-color: #18181b; }
+.relatorio-resumo .destaque span { color: #d4d4d8; }
+.relatorio-resumo .alerta { border-color: #fecaca; background: #fef2f2; color: #b91c1c; }
+.relatorio-tabela td, .relatorio-tabela th { padding: 5px 6px; vertical-align: top; }
+.relatorio-tabela td { border-bottom: 1px solid #eee; }
+.relatorio-tabela .linha2 { font-size: 7.5pt; }
+.relatorio-tabela tr.grupo td { background: #f4f4f5; font-weight: 700; padding-top: 8px; border-bottom: 1px solid #d4d4d8; }
+.relatorio-tabela tr.subtotal td { font-weight: 600; color: #52525b; border-bottom: 2px solid #e4e4e7; }
+.relatorio-tabela tfoot td { font-weight: 800; border-top: 2px solid #18181b; padding-top: 7px; font-size: 10pt; }
+.relatorio-tabela tr { break-inside: avoid; }
+.nowrap { white-space: nowrap; }
+.relatorio-rodape { margin-top: 1.4rem; padding-top: 0.6rem; border-top: 1px solid #e4e4e7; font-size: 8pt; color: #71717a; text-align: center; }
+@page relatorio { size: A4 landscape; margin: 11mm 10mm; }
+@media print {
+  .relatorio { page: relatorio; padding: 0; max-width: none; box-shadow: none; }
+  .relatorio-resumo div, .relatorio-tabela tr.grupo td, .relatorio-tabela th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .relatorio-tabela thead { display: table-header-group; }
+}
+
+/* Tutorial de boas-vindas */
+.tutorial-fundo { position: fixed; inset: 0; z-index: 60; background: rgba(24, 24, 27, 0.55); backdrop-filter: blur(3px); }
+.tutorial { position: relative; background: var(--painel); border-radius: 18px; width: min(520px, 100%); max-height: 94vh; overflow: auto; box-shadow: 0 30px 80px rgba(0,0,0,.3); animation: aparecer 0.2s ease-out; }
+.tutorial > .fechar { position: absolute; top: 0.7rem; right: 0.7rem; color: #fff; z-index: 1; }
+.tutorial > .fechar:hover { background: rgba(255,255,255,.15); color: #fff; }
+.tutorial-arte { height: 170px; display: grid; place-items: center; position: relative; overflow: hidden; transition: background 0.3s; }
+.tutorial-arte::before, .tutorial-arte::after { content: ''; position: absolute; border-radius: 50%; background: rgba(255,255,255,.1); }
+.tutorial-arte::before { width: 260px; height: 260px; left: -70px; top: -120px; }
+.tutorial-arte::after { width: 180px; height: 180px; right: -50px; bottom: -90px; }
+.tutorial-icone { width: 92px; height: 92px; border-radius: 26px; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.35); display: grid; place-items: center; color: #fff; animation: aparecer 0.25s ease-out; }
+.tutorial-passo { position: absolute; left: 1rem; bottom: 0.8rem; font-size: 0.75rem; font-weight: 600; color: rgba(255,255,255,.85); }
+.tutorial-corpo { padding: 1.4rem 1.6rem 0.4rem; min-height: 190px; }
+.tutorial-corpo h2 { margin: 0 0 0.5rem; font-size: 1.3rem; }
+.tutorial-corpo p { margin: 0 0 0.75rem; color: var(--texto-2); line-height: 1.55; }
+.tutorial-corpo ul { margin: 0 0 0.8rem; padding-left: 1.1rem; color: var(--suave); font-size: 0.88rem; line-height: 1.5; }
+.tutorial-corpo .link-acao { background: none; border: none; color: var(--texto); padding: 0; font-weight: 650; display: inline-flex; align-items: center; gap: 0.3rem; text-decoration: underline; text-underline-offset: 3px; }
+.tutorial footer { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.9rem 1.6rem 0.4rem; flex-wrap: wrap; }
+.tutorial footer .acoes { display: flex; gap: 0.5rem; }
+.tutorial footer .acoes button { display: inline-flex; align-items: center; gap: 0.3rem; }
+.tutorial .pontos { display: flex; gap: 6px; }
+.tutorial .pontos button { width: 8px; height: 8px; padding: 0; border-radius: 99px; border: none; background: var(--borda-forte, #d4d4d8); transition: width 0.2s; }
+.tutorial .pontos button.ativo { width: 22px; background: var(--texto); }
+.tutorial-teclas { display: flex; align-items: center; gap: 0.35rem; justify-content: center; font-size: 0.74rem; color: var(--muito-suave); margin: 0.5rem 0 0.9rem; }
+@media (max-width: 560px) { .tutorial-teclas { display: none; } .tutorial footer { justify-content: center; } }
+
+/* Novo usuário */
+.senha-escolha { display: grid; gap: 0.5rem; }
+.mensagem-acesso { background: var(--fundo); border: 1px solid var(--borda); border-radius: var(--raio-p); padding: 0.75rem; font-size: 0.86rem; white-space: pre-wrap; margin: 0.5rem 0; }
+@media print { html, body, #root, .layout, .conteudo { background: #fff !important; } }

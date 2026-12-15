@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Copy, KeyRound, UserPlus } from 'lucide-react';
 import { api, ErroApi, ROTULOS_PERFIL, type Perfil, type Usuario } from '../api';
 import { useEu } from '../App';
@@ -16,8 +17,13 @@ const DESCRICAO_PERFIL: Record<Perfil, string> = {
 export function Usuarios() {
   const eu = useEu();
   const [lista, setLista] = useState<Usuario[]>([]);
-  const [novo, setNovo] = useState(false);
-  const [senhaGerada, setSenhaGerada] = useState<{ nome: string; email: string; senha: string } | null>(null);
+  const [params, setParams] = useSearchParams();
+  const [novo, setNovo] = useState(() => !!params.get('novo'));
+  const [senhaGerada, setSenhaGerada] = useState<{ nome: string; email: string; senha: string | null } | null>(null);
+  useEffect(() => {
+    if (params.get('novo')) setParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const carregar = () => api.get<Usuario[]>('/usuarios').then(setLista);
   useEffect(() => {
@@ -92,29 +98,44 @@ export function Usuarios() {
           }}
         />
       )}
-      {senhaGerada && (
-        <Modal titulo="Senha provisória" aoFechar={() => setSenhaGerada(null)} rodape={<><span className="espaco" /><button onClick={() => setSenhaGerada(null)}>Pronto</button></>}>
-          <p>Envie para <strong>{senhaGerada.nome}</strong> ({senhaGerada.email}). No primeiro acesso, o sistema pede para criar uma senha pessoal.</p>
-          <div className="senha-gerada">
-            <code>{senhaGerada.senha}</code>
-            <button className="secundario pequeno-botao" onClick={() => navigator.clipboard.writeText(senhaGerada.senha).then(() => avisar('Senha copiada.'))}>
-              <Copy size={13} /> Copiar
-            </button>
-          </div>
-          <p className="suave pequeno">Esta senha não será mostrada de novo. Se perder, gere outra pelo botão “Nova senha”.</p>
-        </Modal>
-      )}
+      {senhaGerada && <AcessoCriado {...senhaGerada} aoFechar={() => setSenhaGerada(null)} />}
     </>
   );
 }
 
-function NovoUsuario({ aoFechar, aoCriar }: { aoFechar: () => void; aoCriar: (u: Usuario, senha: string) => void }) {
+/** Mostra os dados de acesso prontos para enviar por WhatsApp ou e-mail. */
+function AcessoCriado({ nome, email, senha, aoFechar }: { nome: string; email: string; senha: string | null; aoFechar: () => void }) {
+  const site = window.location.origin;
+  const mensagem = `Olá, ${nome.split(' ')[0]}! Seu acesso ao Projetol ERP está pronto.\n\nEndereço: ${site}\nE-mail: ${email}\n${senha ? `Senha provisória: ${senha}\n\nNo primeiro acesso, o sistema vai pedir para você criar uma senha pessoal.` : 'Senha: a que combinamos.'}`;
+  const copiar = (t: string, aviso: string) => navigator.clipboard.writeText(t).then(() => avisar(aviso));
+  return (
+    <Modal titulo="Usuário criado" aoFechar={aoFechar} rodape={<><span className="espaco" /><button onClick={aoFechar}>Pronto</button></>}>
+      <p>Envie os dados de acesso para <strong>{nome}</strong>:</p>
+      <div className="mensagem-acesso">{mensagem}</div>
+      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <button className="secundario pequeno-botao" onClick={() => copiar(mensagem, 'Mensagem copiada.')}><Copy size={13} /> Copiar mensagem</button>
+        <a className="botao secundario pequeno-botao" href={`https://wa.me/?text=${encodeURIComponent(mensagem)}`} target="_blank" rel="noreferrer">Enviar pelo WhatsApp</a>
+        {senha && <button className="secundario pequeno-botao" onClick={() => copiar(senha, 'Senha copiada.')}><KeyRound size={13} /> Copiar só a senha</button>}
+      </div>
+      {senha && <p className="suave pequeno">Esta senha não será mostrada de novo. Se perder, gere outra pelo botão “Nova senha”.</p>}
+    </Modal>
+  );
+}
+
+function NovoUsuario({ aoFechar, aoCriar }: { aoFechar: () => void; aoCriar: (u: Usuario, senha: string | null) => void }) {
   const [f, setF] = useState({ nome: '', email: '', perfil: 'comercial' as Perfil });
+  const [modoSenha, setModoSenha] = useState<'gerar' | 'definir'>('gerar');
+  const [senha, setSenha] = useState('');
+  const [trocar, setTrocar] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   async function criar(e: FormEvent) {
     e.preventDefault();
+    if (modoSenha === 'definir' && senha.length < 8) return setErro('A senha precisa ter pelo menos 8 caracteres.');
     try {
-      const r = await api.post<{ usuario: Usuario; senha_provisoria: string }>('/usuarios', f);
+      const r = await api.post<{ usuario: Usuario; senha_provisoria: string | null }>('/usuarios', {
+        ...f,
+        ...(modoSenha === 'definir' ? { senha, trocar_senha: trocar } : {}),
+      });
       aoCriar(r.usuario, r.senha_provisoria);
     } catch (err) {
       setErro(err instanceof ErroApi ? err.message : 'Erro ao criar.');
@@ -139,8 +160,22 @@ function NovoUsuario({ aoFechar, aoCriar }: { aoFechar: () => void; aoCriar: (u:
             </label>
           ))}
         </div>
+        <div className="campo inteira senha-escolha">
+          <span style={{ fontSize: '0.82rem', fontWeight: 500 }}>Senha</span>
+          <div className="segmentado">
+            <button type="button" className={modoSenha === 'gerar' ? 'ativa' : ''} onClick={() => setModoSenha('gerar')}>Gerar senha provisória</button>
+            <button type="button" className={modoSenha === 'definir' ? 'ativa' : ''} onClick={() => setModoSenha('definir')}>Eu defino a senha</button>
+          </div>
+          {modoSenha === 'definir' ? (
+            <>
+              <input type="text" value={senha} onChange={(e) => setSenha(e.target.value)} minLength={8} maxLength={128} placeholder="Mínimo de 8 caracteres" autoComplete="new-password" />
+              <label className="check-inline"><input type="checkbox" checked={trocar} onChange={(e) => setTrocar(e.target.checked)} /> Pedir para a pessoa trocar no primeiro acesso</label>
+            </>
+          ) : (
+            <small className="suave">O sistema cria uma senha segura e mostra uma mensagem pronta para você enviar.</small>
+          )}
+        </div>
       </form>
-      <p className="suave pequeno">Uma senha provisória será gerada para você repassar.</p>
     </Modal>
   );
 }

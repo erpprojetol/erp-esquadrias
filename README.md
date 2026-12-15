@@ -186,3 +186,10 @@ Ideias levantadas a partir de outros ERPs do setor:
 - Estoque e compras: estoque por obra, alerta de mínimo, pedido de compra a partir da lista de materiais
 - Portal do cliente para aprovar a proposta por link
 - Importação de cadastros por planilha (Excel/CSV) e do extrato bancário (OFX) para conciliar automaticamente
+
+## Novidades de 15/12
+- **Clientes e fornecedores** numa tela só (Comercial → Clientes e fornecedores). No cadastro, basta escolher se é cliente ou fornecedor.
+- **Relatório de contas a pagar/receber** por período (botão "Relatório / PDF" nas telas de contas): filtros de situação e período, agrupamento por vencimento, pessoa ou categoria; imprime em A4 deitado ou salva em PDF.
+- **Tutorial de boas-vindas** no primeiro acesso de cada usuário (migração 0009). Pode ser revisto no menu do usuário.
+- **Usuários**: criar pelo atalho N U ou pelo menu do usuário; o admin pode gerar senha provisória ou definir a senha; mensagem de acesso pronta para copiar ou enviar pelo WhatsApp.
+

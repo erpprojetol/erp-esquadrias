@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
-import { AppWindow, Layers, Palette, Rows3, Truck, Users } from 'lucide-react';
+import { AppWindow, Layers, Palette, Rows3 } from 'lucide-react';
 import { Cadastro, type Campo } from '../../componentes/Cadastro';
-import { dinheiro, formatarDocumento, numero, opcoes, ROTULOS } from '../../formato';
+import { dinheiro, numero, opcoes, ROTULOS } from '../../formato';
 
 const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
 
@@ -24,50 +24,13 @@ const camposPessoa: Campo[] = [
   { nome: 'observacoes', rotulo: 'Observações', tipo: 'textarea', largura: 'inteira', secao: 'Observações' },
 ];
 
-const cidade = (r: any) => (r.cidade ? `${r.cidade}${r.uf ? '/' + r.uf : ''}` : '—');
+export const camposCliente = camposPessoa;
+export const camposFornecedor: Campo[] = [...camposPessoa];
+camposFornecedor.splice(5, 0,
+  { nome: 'categoria', rotulo: 'O que fornece', largura: 'metade', placeholder: 'Perfis, vidros, ferragens…' },
+  { nome: 'contato', rotulo: 'Pessoa de contato', largura: 'metade' },
+);
 
-export function Clientes() {
-  return (
-    <Cadastro
-      titulo="Clientes"
-      singular="cliente"
-      endpoint="/cadastros/clientes"
-      icone={Users}
-      padrao={{ tipo_pessoa: 'F' }}
-      campos={camposPessoa}
-      colunas={[
-        { rotulo: 'Nome', valor: (r) => <><strong>{r.nome}</strong>{r.nome_fantasia && <small className="linha2">{r.nome_fantasia}</small>}</> },
-        { rotulo: 'CPF / CNPJ', valor: (r) => formatarDocumento(r.documento) || '—' },
-        { rotulo: 'Telefone', valor: (r) => r.whatsapp || r.telefone || '—' },
-        { rotulo: 'Cidade', valor: cidade },
-      ]}
-    />
-  );
-}
-
-export function Fornecedores() {
-  const campos = [...camposPessoa];
-  campos.splice(5, 0,
-    { nome: 'categoria', rotulo: 'O que fornece', largura: 'metade', placeholder: 'Perfis, vidros, ferragens…' },
-    { nome: 'contato', rotulo: 'Pessoa de contato', largura: 'metade' },
-  );
-  return (
-    <Cadastro
-      titulo="Fornecedores"
-      singular="fornecedor"
-      endpoint="/cadastros/fornecedores"
-      icone={Truck}
-      padrao={{ tipo_pessoa: 'J' }}
-      campos={campos}
-      colunas={[
-        { rotulo: 'Nome', valor: (r) => <><strong>{r.nome}</strong>{r.nome_fantasia && <small className="linha2">{r.nome_fantasia}</small>}</> },
-        { rotulo: 'Fornece', valor: (r) => r.categoria || '—' },
-        { rotulo: 'CPF / CNPJ', valor: (r) => formatarDocumento(r.documento) || '—' },
-        { rotulo: 'Contato', valor: (r) => [r.contato, r.whatsapp || r.telefone].filter(Boolean).join(' · ') || '—' },
-      ]}
-    />
-  );
-}
 
 export function Linhas() {
   return (

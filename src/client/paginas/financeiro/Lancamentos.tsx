@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDownLeft, ArrowUpRight, Inbox, Plus, Search } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Inbox, Plus, Printer, Search } from 'lucide-react';
 import { avisar } from '../../componentes/Toast';
 import { api, ErroApi } from '../../api';
 import { useEu } from '../../App';
@@ -148,7 +148,12 @@ export function Lancamentos({ tipo }: { tipo: Tipo }) {
               : 'Ligue as compras e despesas ao pedido para ter o custo real de cada obra.'}
           </p>
         </div>
-        {podeEscrever && <button onClick={() => setAberto('novo')}><Plus size={16} /> {receber ? 'Nova receita' : 'Nova despesa'}</button>}
+        <div className="acoes">
+          <Link className="botao secundario" to={`/financeiro/relatorio?${new URLSearchParams({ tipo, situacao: situacao === 'cancelados' ? 'todos' : situacao, ...(de ? { de } : {}), ...(ate ? { ate } : {}) })}`}>
+            <Printer size={16} /> Relatório / PDF
+          </Link>
+          {podeEscrever && <button onClick={() => setAberto('novo')}><Plus size={16} /> {receber ? 'Nova receita' : 'Nova despesa'}</button>}
+        </div>
       </div>
 
       <div className="barra-ferramentas">

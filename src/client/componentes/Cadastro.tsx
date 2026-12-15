@@ -6,7 +6,7 @@ import { avisar } from './Toast';
 import { useEu } from '../App';
 import { centavosParaTexto, lerDinheiro, lerNumero, numeroParaTexto } from '../formato';
 
-type Registro = Record<string, any> & { id: number; ativo: number };
+export type Registro = Record<string, any> & { id: number; ativo: number };
 
 export interface Opcao {
   valor: string;
@@ -171,8 +171,8 @@ function valorInicial(c: Campo, v: any): string {
   return String(v);
 }
 
-function Formulario(
-  p: Props & { registro: Registro | null; somenteLeitura: boolean; aoFechar: () => void; aoSalvar: () => void },
+export function Formulario(
+  p: Props & { registro: Registro | null; somenteLeitura: boolean; aoFechar: () => void; aoSalvar: () => void; topo?: ReactNode },
 ) {
   const [valores, setValores] = useState<Record<string, string>>(() =>
     Object.fromEntries(p.campos.map((c) => [c.nome, valorInicial(c, p.registro ? p.registro[c.nome] : p.padrao[c.nome])])),
@@ -279,6 +279,7 @@ function Formulario(
           <button type="button" className="fechar" onClick={p.aoFechar} aria-label="Fechar"><X size={18} /></button>
         </header>
         <div className="painel-corpo">
+          {p.topo}
           {erroGeral && <div className="aviso erro">{erroGeral}</div>}
           {p.registro && !p.registro.ativo && <div className="aviso">Este registro está inativo.</div>}
           <div className="grade-campos">

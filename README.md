@@ -3,10 +3,11 @@
 ERP da Projetol, empresa de esquadrias: pedidos, contas a pagar e receber, custo por pedido e DRE.
 Roda inteiro no Cloudflare (Workers + banco D1) e é publicado automaticamente a cada push no GitHub.
 
-**Etapas prontas: 2 de 6.**
+**Etapas prontas: 3 de 6.**
 
 1. ✅ Estrutura, login seguro, perfis de acesso e auditoria
 2. ✅ Cadastros: clientes, fornecedores, linhas, cores, materiais e tipologias (com fórmulas e simulador de custo)
+3. ✅ Orçamentos (margem sobre custo, acréscimo de cor, desconto, revisões, proposta em PDF) e pedidos (parcelas por etapa, painel por etapa, linha do tempo)
 
 ---
 
@@ -156,7 +157,13 @@ A perda (%) é aplicada sobre o consumo. As fórmulas são avaliadas por um inte
 
 ## Próximas etapas
 
-3. Orçamentos e pedidos, com parcelas
-4. Contas a pagar e receber, plano de contas e centros de custo
-5. Custo por pedido (orçado × realizado)
+4. Financeiro: contas a pagar e receber (as parcelas dos pedidos viram contas a receber), adiantamentos, plano de contas, centros de custo, fluxo de caixa previsto × realizado, conciliação bancária
+5. Custo por pedido: orçado × realizado (compras, mão de obra, despesas de obra lançadas no pedido) e resultado por obra
 6. DRE gerencial e por pedido
+
+Ideias para depois (levantadas a partir de outros ERPs do setor):
+- Obras e instalação: ordem de serviço, agenda de equipes, check-in, fotos e despesas de deslocamento com comprovante
+- Produção: plano de corte com aproveitamento de barras e retalhos, beneficiamento terceirizado (pintura, têmpera)
+- Estoque e compras: estoque por obra, alerta de mínimo, pedido de compra a partir da lista de materiais
+- Portal do cliente para aprovar a proposta por link
+- Importação de cadastros por planilha (Excel/CSV)

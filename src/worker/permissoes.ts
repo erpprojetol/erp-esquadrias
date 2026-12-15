@@ -12,6 +12,7 @@ export const MODULOS = [
   'financeiro',
   'custos',
   'dre',
+  'configuracoes',
 ] as const;
 
 export type Modulo = (typeof MODULOS)[number];

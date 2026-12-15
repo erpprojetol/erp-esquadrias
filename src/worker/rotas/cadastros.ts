@@ -97,7 +97,7 @@ export const rotasCadastros = new Hono<AppEnv>()
       .route('/', rotasItensTipologia()),
   );
 
-const SQL_ITENS = `
+export const SQL_ITENS = `
   SELECT ti.*, m.codigo AS material_codigo, m.descricao AS material_descricao, m.categoria AS material_categoria,
          m.unidade_compra, m.custo_centavos, m.peso_kg_m, m.comprimento_barra_mm, m.ativo AS material_ativo
   FROM tipologia_itens ti JOIN materiais m ON m.id = ti.material_id

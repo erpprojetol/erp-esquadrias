@@ -6,6 +6,7 @@ export interface ItemParaCalculo {
   material_id: number;
   material_codigo: string;
   material_descricao: string;
+  material_categoria?: string;
   unidade_compra: string;
   custo_centavos: number;
   peso_kg_m: number | null;
@@ -18,6 +19,7 @@ export interface ItemParaCalculo {
 
 export interface ItemCalculado {
   id: number;
+  material_categoria?: string;
   posicao: string | null;
   material_id: number;
   material_codigo: string;
@@ -57,6 +59,7 @@ export function calcularItem(item: ItemParaCalculo, vars: { L: number; A: number
     material_id: item.material_id,
     material_codigo: item.material_codigo,
     material_descricao: item.material_descricao,
+    material_categoria: item.material_categoria,
     unidade: item.unidade_compra,
   };
   try {

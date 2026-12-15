@@ -3,7 +3,7 @@ import { useEu } from '../App';
 const ETAPAS = [
   { n: 1, nome: 'Estrutura e segurança', desc: 'Login protegido, perfis de acesso e auditoria', feito: true },
   { n: 2, nome: 'Cadastros', desc: 'Clientes, fornecedores, materiais e tipologias', feito: true },
-  { n: 3, nome: 'Orçamentos e pedidos', desc: 'Do orçamento ao pedido, com parcelas' },
+  { n: 3, nome: 'Orçamentos e pedidos', desc: 'Proposta, aprovação, parcelas e andamento', feito: true },
   { n: 4, nome: 'Financeiro', desc: 'Contas a pagar e receber, plano de contas' },
   { n: 5, nome: 'Custo por pedido', desc: 'Orçado × realizado e margem real' },
   { n: 6, nome: 'DRE', desc: 'Resultado gerencial e por pedido' },

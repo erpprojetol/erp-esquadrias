@@ -7,6 +7,11 @@ import { Auditoria } from './paginas/Auditoria';
 import { EmBreve } from './paginas/EmBreve';
 import { Clientes, Cores, Fornecedores, Linhas, Materiais, Tipologias } from './paginas/cadastros/Cadastros';
 import { ComposicaoTipologia } from './paginas/cadastros/ComposicaoTipologia';
+import { Orcamentos } from './paginas/vendas/Orcamentos';
+import { Orcamento } from './paginas/vendas/Orcamento';
+import { Proposta } from './paginas/vendas/Proposta';
+import { PedidoDetalhe, Pedidos } from './paginas/vendas/Pedidos';
+import { Configuracoes } from './paginas/Configuracoes';
 
 const ContextoEu = createContext<Eu | null>(null);
 export const useEu = () => useContext(ContextoEu)!;
@@ -23,7 +28,8 @@ const MENU: { grupo: string; itens: ItemMenu[] }[] = [
   {
     grupo: 'Comercial',
     itens: [
-      { caminho: '/pedidos', rotulo: 'Orçamentos e pedidos', modulo: 'pedidos', etapa: 3 },
+      { caminho: '/orcamentos', rotulo: 'Orçamentos', modulo: 'pedidos' },
+      { caminho: '/pedidos', rotulo: 'Pedidos', modulo: 'pedidos' },
       { caminho: '/cadastros/clientes', rotulo: 'Clientes', modulo: 'cadastros' },
     ],
   },
@@ -49,6 +55,7 @@ const MENU: { grupo: string; itens: ItemMenu[] }[] = [
     grupo: 'Administração',
     itens: [
       { caminho: '/usuarios', rotulo: 'Usuários', modulo: 'usuarios' },
+      { caminho: '/configuracoes', rotulo: 'Configurações', modulo: 'configuracoes' },
       { caminho: '/auditoria', rotulo: 'Auditoria', modulo: 'auditoria' },
     ],
   },
@@ -129,6 +136,16 @@ export function App() {
                 <Route path="/cadastros/tipologias/:id" element={<ComposicaoTipologia />} />
               </>
             )}
+            {eu.permissoes.pedidos && (
+              <>
+                <Route path="/orcamentos" element={<Orcamentos />} />
+                <Route path="/orcamentos/:id" element={<Orcamento />} />
+                <Route path="/orcamentos/:id/proposta" element={<Proposta />} />
+                <Route path="/pedidos" element={<Pedidos />} />
+                <Route path="/pedidos/:id" element={<PedidoDetalhe />} />
+              </>
+            )}
+            {eu.permissoes.configuracoes && <Route path="/configuracoes" element={<Configuracoes />} />}
             {eu.permissoes.usuarios && <Route path="/usuarios" element={<Usuarios />} />}
             {eu.permissoes.auditoria && <Route path="/auditoria" element={<Auditoria />} />}
             {emBreve.map((i) => (

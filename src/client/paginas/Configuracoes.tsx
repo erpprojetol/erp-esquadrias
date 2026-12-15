@@ -1,0 +1,54 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { api, ErroApi } from '../api';
+
+const CAMPOS: { chave: string; rotulo: string; ajuda?: string; tipo?: 'textarea' }[] = [
+  { chave: 'markup_padrao', rotulo: 'Margem padrão (% sobre o custo)', ajuda: 'Usada em todo orçamento novo. Ex.: 80 = preço é o custo + 80%.' },
+  { chave: 'validade_dias', rotulo: 'Validade da proposta (dias)' },
+  { chave: 'condicoes_padrao', rotulo: 'Condições de pagamento padrão', tipo: 'textarea' },
+  { chave: 'prazo_padrao', rotulo: 'Prazo de entrega padrão' },
+  { chave: 'observacoes_proposta', rotulo: 'Observações padrão da proposta', tipo: 'textarea' },
+  { chave: 'empresa_nome', rotulo: 'Nome da empresa (rodapé da proposta)' },
+  { chave: 'empresa_contato', rotulo: 'Contato da empresa (telefone, e-mail, site)' },
+];
+
+export function Configuracoes() {
+  const [valores, setValores] = useState<Record<string, string> | null>(null);
+  const [msg, setMsg] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null);
+
+  useEffect(() => {
+    api.get<Record<string, string>>('/configuracoes').then(setValores);
+  }, []);
+
+  async function salvar(e: FormEvent) {
+    e.preventDefault();
+    try {
+      setValores(await api.put('/configuracoes', Object.fromEntries(CAMPOS.map((c) => [c.chave, valores![c.chave] ?? '']))));
+      setMsg({ tipo: 'ok', texto: 'Configurações salvas. Valem para os próximos orçamentos.' });
+    } catch (err) {
+      setMsg({ tipo: 'erro', texto: err instanceof ErroApi ? [err.message, ...(err.detalhes?.map((d) => `${d.campo}: ${d.mensagem}`) ?? [])].join(' ') : 'Erro ao salvar.' });
+    }
+  }
+
+  if (!valores) return <div className="cartao vazio">Carregando…</div>;
+  return (
+    <>
+      <h1>Configurações</h1>
+      <p className="sub">Valores padrão dos orçamentos e dados que aparecem na proposta.</p>
+      {msg && <div className={`aviso ${msg.tipo}`}>{msg.texto}</div>}
+      <form className="cartao grade-campos" onSubmit={salvar} style={{ maxWidth: 820 }}>
+        {CAMPOS.map((c) => (
+          <label key={c.chave} className={`campo ${c.tipo === 'textarea' || c.chave.startsWith('empresa') ? 'inteira' : 'metade'}`}>
+            <span>{c.rotulo}</span>
+            {c.tipo === 'textarea' ? (
+              <textarea rows={3} value={valores[c.chave] ?? ''} onChange={(e) => setValores({ ...valores, [c.chave]: e.target.value })} />
+            ) : (
+              <input value={valores[c.chave] ?? ''} onChange={(e) => setValores({ ...valores, [c.chave]: e.target.value })} />
+            )}
+            {c.ajuda && <small>{c.ajuda}</small>}
+          </label>
+        ))}
+        <div className="campo inteira"><button type="submit" style={{ alignSelf: 'flex-start' }}>Salvar configurações</button></div>
+      </form>
+    </>
+  );
+}

@@ -7,6 +7,9 @@ import { PERFIS, permissoesDe } from './permissoes';
 import { rotasUsuarios } from './rotas/usuarios';
 import { rotasAuditoria } from './rotas/auditoria';
 import { rotasCadastros } from './rotas/cadastros';
+import { rotasOrcamentos } from './rotas/orcamentos';
+import { rotasPedidos } from './rotas/pedidos';
+import { rotasConfiguracoes } from './rotas/configuracoes';
 import { ErroNegocio } from './lib/crud';
 
 z.config(z.locales.ptBR()); // mensagens de validação em português
@@ -40,6 +43,9 @@ api.get('/eu', (c) => {
 api.route('/usuarios', rotasUsuarios);
 api.route('/auditoria', rotasAuditoria);
 api.route('/cadastros', rotasCadastros);
+api.route('/orcamentos', rotasOrcamentos);
+api.route('/pedidos', rotasPedidos);
+api.route('/configuracoes', rotasConfiguracoes);
 
 api.notFound((c) => c.json({ erro: 'Rota não encontrada.' }, 404));
 

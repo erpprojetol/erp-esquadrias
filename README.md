@@ -10,6 +10,8 @@ Roda inteiro no Cloudflare (Workers + banco D1) e é publicado automaticamente a
 3. ✅ Orçamentos (margem sobre custo, acréscimo de cor, desconto, revisões, proposta em PDF) e pedidos (parcelas por etapa, painel por etapa, linha do tempo)
    - Condições de pagamento e prazos de entrega selecionáveis: as parcelas e a previsão de entrega são geradas automaticamente
 4. ✅ Financeiro: contas a pagar e receber (parcelas dos pedidos entram sozinhas), parcelamento e despesas fixas, baixas parciais com juros/desconto, estorno, contas bancárias, transferências, extrato com conciliação, plano de contas, centros de custo e fluxo de caixa previsto × realizado
+5. ✅ Custo por pedido: orçado (composição congelada na aprovação) × realizado (contas a pagar ligadas ao pedido), por tipo de custo, com margem real e impostos estimados
+6. ✅ DRE gerencial: competência ou caixa, mês a mês, detalhe por categoria, filtro por centro de custo e por pedido
 
 ---
 
@@ -156,9 +158,6 @@ O consumo é calculado na unidade de compra do material:
 | un, par, kit, cx | peças |
 
 A perda (%) é aplicada sobre o consumo. As fórmulas são avaliadas por um interpretador próprio, que só aceita matemática (nunca `eval`).
-
-5. ✅ Custo por pedido: orçado (composição congelada na aprovação) × realizado (contas a pagar ligadas ao pedido), por tipo de custo, com margem real e impostos estimados
-6. ✅ DRE gerencial: competência ou caixa, mês a mês, detalhe por categoria, filtro por centro de custo e por pedido
 
 ## Próximos passos
 

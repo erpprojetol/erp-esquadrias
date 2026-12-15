@@ -3,7 +3,10 @@
 ERP da Projetol, empresa de esquadrias: pedidos, contas a pagar e receber, custo por pedido e DRE.
 Roda inteiro no Cloudflare (Workers + banco D1) e é publicado automaticamente a cada push no GitHub.
 
-**Etapa atual: 1 de 6.** Estrutura, login seguro, perfis de acesso e auditoria.
+**Etapas prontas: 2 de 6.**
+
+1. ✅ Estrutura, login seguro, perfis de acesso e auditoria
+2. ✅ Cadastros: clientes, fornecedores, linhas, cores, materiais e tipologias (com fórmulas e simulador de custo)
 
 ---
 
@@ -131,9 +134,28 @@ public/marca/        Logo Projetol em vetor (SVG): versões branca, escura e íc
 tests/               Testes automáticos
 ```
 
+## Tipologias e fórmulas
+
+Cada tipologia tem uma composição: a lista de perfis, vidros, ferragens e acessórios, com fórmulas de quantidade e medidas.
+
+- Variáveis: `L` (largura em mm), `A` (altura em mm) e `F` (número de folhas)
+- Operações: `+ - * /` e parênteses; decimais com ponto
+- Funções: `teto()`, `piso()`, `arred(x, casas)`, `min()`, `max()`, `abs()`
+
+O consumo é calculado na unidade de compra do material:
+
+| Unidade | Consumo |
+|---|---|
+| kg | peças × comprimento × peso por metro |
+| barra | peças × comprimento ÷ comprimento da barra (estimativa, antes do plano de corte) |
+| m | peças × comprimento |
+| m² | peças × largura × altura |
+| un, par, kit, cx | peças |
+
+A perda (%) é aplicada sobre o consumo. As fórmulas são avaliadas por um interpretador próprio, que só aceita matemática (nunca `eval`).
+
 ## Próximas etapas
 
-2. Cadastros: clientes, fornecedores, materiais e tipologias
 3. Orçamentos e pedidos, com parcelas
 4. Contas a pagar e receber, plano de contas e centros de custo
 5. Custo por pedido (orçado × realizado)

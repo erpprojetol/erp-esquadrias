@@ -5,6 +5,8 @@ import { Inicio } from './paginas/Inicio';
 import { Usuarios } from './paginas/Usuarios';
 import { Auditoria } from './paginas/Auditoria';
 import { EmBreve } from './paginas/EmBreve';
+import { Clientes, Cores, Fornecedores, Linhas, Materiais, Tipologias } from './paginas/cadastros/Cadastros';
+import { ComposicaoTipologia } from './paginas/cadastros/ComposicaoTipologia';
 
 const ContextoEu = createContext<Eu | null>(null);
 export const useEu = () => useContext(ContextoEu)!;
@@ -19,10 +21,20 @@ interface ItemMenu {
 const MENU: { grupo: string; itens: ItemMenu[] }[] = [
   { grupo: '', itens: [{ caminho: '/', rotulo: 'Início' }] },
   {
-    grupo: 'Operação',
+    grupo: 'Comercial',
     itens: [
-      { caminho: '/cadastros', rotulo: 'Cadastros', modulo: 'cadastros', etapa: 2 },
       { caminho: '/pedidos', rotulo: 'Orçamentos e pedidos', modulo: 'pedidos', etapa: 3 },
+      { caminho: '/cadastros/clientes', rotulo: 'Clientes', modulo: 'cadastros' },
+    ],
+  },
+  {
+    grupo: 'Produtos',
+    itens: [
+      { caminho: '/cadastros/tipologias', rotulo: 'Tipologias', modulo: 'cadastros' },
+      { caminho: '/cadastros/materiais', rotulo: 'Materiais', modulo: 'cadastros' },
+      { caminho: '/cadastros/linhas', rotulo: 'Linhas', modulo: 'cadastros' },
+      { caminho: '/cadastros/cores', rotulo: 'Cores e acabamentos', modulo: 'cadastros' },
+      { caminho: '/cadastros/fornecedores', rotulo: 'Fornecedores', modulo: 'cadastros' },
     ],
   },
   {
@@ -87,7 +99,7 @@ export function App() {
               <nav key={g.grupo}>
                 {g.grupo && <div className="menu-grupo">{g.grupo}</div>}
                 {itens.map((i) => (
-                  <NavLink key={i.caminho} to={i.caminho} end>
+                  <NavLink key={i.caminho} to={i.caminho} end={i.caminho === '/'}>
                     {i.rotulo}
                     {i.etapa && <span className="selo">em breve</span>}
                   </NavLink>
@@ -106,6 +118,17 @@ export function App() {
         <main className="conteudo">
           <Routes>
             <Route path="/" element={<Inicio />} />
+            {eu.permissoes.cadastros && (
+              <>
+                <Route path="/cadastros/clientes" element={<Clientes />} />
+                <Route path="/cadastros/fornecedores" element={<Fornecedores />} />
+                <Route path="/cadastros/materiais" element={<Materiais />} />
+                <Route path="/cadastros/linhas" element={<Linhas />} />
+                <Route path="/cadastros/cores" element={<Cores />} />
+                <Route path="/cadastros/tipologias" element={<Tipologias />} />
+                <Route path="/cadastros/tipologias/:id" element={<ComposicaoTipologia />} />
+              </>
+            )}
             {eu.permissoes.usuarios && <Route path="/usuarios" element={<Usuarios />} />}
             {eu.permissoes.auditoria && <Route path="/auditoria" element={<Auditoria />} />}
             {emBreve.map((i) => (

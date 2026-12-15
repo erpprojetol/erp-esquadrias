@@ -177,3 +177,82 @@ button:disabled { opacity: 0.5; cursor: default; }
   .conteudo { padding: 1.25rem; }
   .faixa-icone { display: none; }
 }
+
+/* ---------- Cadastros ---------- */
+.cabecalho-pagina { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1rem; }
+.cabecalho-pagina .sub { margin-bottom: 0; }
+.barra-ferramentas { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.barra-ferramentas .busca { flex: 1; min-width: 220px; }
+.barra-ferramentas select { min-width: 0; }
+.tabela.clicavel tbody tr { cursor: pointer; }
+.tabela.clicavel tbody tr:focus-visible { outline: 2px solid var(--bronze); outline-offset: -2px; }
+.tabela .direita, .tabela th.direita { text-align: right; }
+.tabela code, .composicao code { font-size: 0.85rem; background: var(--bronze-claro); padding: 1px 6px; border-radius: 4px; }
+.linha2 { display: block; color: var(--suave); font-size: 0.8rem; font-weight: 400; }
+.rodape-lista { color: var(--suave); font-size: 0.82rem; text-align: right; margin: 0.5rem 0 0; }
+.etiqueta { font-size: 0.78rem; padding: 2px 8px; border-radius: 99px; background: #eee; white-space: nowrap; }
+.etiqueta.aluminio { background: #e9ecef; color: #495057; }
+.etiqueta.pvc { background: #e7f1fb; color: #1f5f99; }
+.etiqueta.vidro { background: #e6f5f3; color: #1d6b62; }
+.etiqueta.madeira { background: var(--bronze-claro); color: var(--bronze-escuro); }
+.etiqueta.aco { background: #ecebf3; color: #4a4870; }
+.aviso:not(.ok):not(.erro) { background: #fff7e6; border-color: #d9a441; }
+.trilha { margin: 0 0 0.25rem; color: var(--suave); font-size: 0.88rem; }
+.trilha a { color: var(--bronze-escuro); }
+
+/* Painel lateral de edição */
+.painel-fundo { position: fixed; inset: 0; background: #1d181566; display: flex; justify-content: flex-end; z-index: 50; }
+.painel { background: var(--painel); width: min(720px, 100vw); height: 100vh; display: flex; flex-direction: column; box-shadow: -8px 0 30px #0002; animation: entrar 0.18s ease-out; }
+@keyframes entrar { from { transform: translateX(40px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .painel { animation: none; } }
+.painel header { display: flex; justify-content: space-between; align-items: center; padding: 1.1rem 1.5rem; border-bottom: 1px solid var(--borda); }
+.painel header h2 { margin: 0; }
+.painel .fechar { background: none; color: var(--suave); font-size: 1.6rem; line-height: 1; padding: 0 0.4rem; }
+.painel .fechar:hover { background: var(--bronze-claro); }
+.painel-corpo { padding: 1.25rem 1.5rem; overflow-y: auto; flex: 1; }
+.painel footer { display: flex; gap: 0.6rem; padding: 1rem 1.5rem; border-top: 1px solid var(--borda); background: #faf7f3; }
+.painel footer .espaco { flex: 1; }
+.grade-campos { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.9rem 0.9rem; }
+.grade-campos .secao { grid-column: 1 / -1; margin: 0.6rem 0 -0.2rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--bronze-escuro); font-family: var(--fonte-marca); font-weight: 400; border-bottom: 1px solid var(--borda); padding-bottom: 0.35rem; }
+.campo.inteira { grid-column: span 6; }
+.campo.metade { grid-column: span 3; }
+.campo.terco { grid-column: span 2; }
+.campo input, .campo select, .campo textarea { min-width: 0; width: 100%; }
+.campo small { color: var(--suave); font-size: 0.76rem; }
+.campo .obrig { color: #b5473f; }
+textarea { font: inherit; padding: 0.5rem 0.65rem; border: 1px solid var(--borda); border-radius: 6px; resize: vertical; color: var(--texto); }
+textarea:focus { outline: 2px solid var(--bronze); outline-offset: -1px; }
+.com-erro input, .com-erro select, .com-erro textarea { border-color: #b5473f; }
+.erro-campo { color: #b5473f !important; }
+input:disabled, select:disabled, textarea:disabled { background: #f7f5f2; color: var(--suave); }
+
+/* Composição da tipologia */
+.dica { font-size: 0.88rem; color: var(--suave); line-height: 1.6; background: #fcfaf7; }
+.dica strong { color: var(--texto); }
+.tabela-rolavel { overflow-x: auto; }
+.composicao td { vertical-align: top; padding: 0.45rem 0.4rem; }
+.composicao input, .composicao select { min-width: 0; width: 100%; padding: 0.4rem 0.5rem; }
+.composicao td:nth-child(3) select { min-width: 220px; }
+.composicao .formula { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.85rem; min-width: 130px; }
+.composicao .na { color: #c9bfb6; display: block; padding: 0.4rem; }
+.composicao .ordem { white-space: nowrap; }
+button.icone { background: none; color: var(--suave); padding: 0.2rem 0.35rem; font-size: 0.7rem; }
+button.icone:hover:not(:disabled) { background: var(--bronze-claro); color: var(--texto); }
+button.icone.remover { font-size: 1.2rem; }
+button.icone:disabled { opacity: 0.25; }
+.adicionar { margin: 0.75rem 0 1.5rem; }
+.simulador { margin-top: 1.5rem; border-top: 3px solid var(--bronze); }
+.simulador-cabecalho { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+.simulador-cabecalho h2 { margin: 0; }
+.simulador .form-linha input { min-width: 0; width: 120px; }
+.totais { display: flex; justify-content: flex-end; gap: 2rem; margin-top: 1rem; flex-wrap: wrap; }
+.totais div { display: flex; flex-direction: column; align-items: flex-end; }
+.totais span { color: var(--suave); font-size: 0.82rem; }
+.totais strong { font-size: 1.1rem; }
+.totais .total strong { font-size: 1.5rem; color: var(--bronze-escuro); font-family: var(--fonte-marca); }
+
+@media (max-width: 860px) {
+  .campo.metade, .campo.terco { grid-column: span 6; }
+  .cabecalho-pagina { flex-direction: column; }
+}
+.bloco { display: block; margin-top: 3px; font-size: 0.76rem; }

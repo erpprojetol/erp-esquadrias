@@ -6,6 +6,8 @@ import { ErroAcesso, exigirLogin, origemValida } from './autenticacao';
 import { PERFIS, permissoesDe } from './permissoes';
 import { rotasUsuarios } from './rotas/usuarios';
 import { rotasAuditoria } from './rotas/auditoria';
+import { rotasCadastros } from './rotas/cadastros';
+import { ErroNegocio } from './lib/crud';
 
 z.config(z.locales.ptBR()); // mensagens de validação em português
 
@@ -37,13 +39,15 @@ api.get('/eu', (c) => {
 
 api.route('/usuarios', rotasUsuarios);
 api.route('/auditoria', rotasAuditoria);
+api.route('/cadastros', rotasCadastros);
 
 api.notFound((c) => c.json({ erro: 'Rota não encontrada.' }, 404));
 
 api.onError((err, c) => {
   if (err instanceof ErroAcesso) return c.json({ erro: err.message }, err.status);
+  if (err instanceof ErroNegocio) return c.json({ erro: err.message }, err.status);
   if (err instanceof ZodError) {
-    return c.json({ erro: 'Dados inválidos.', detalhes: err.issues.map((i) => ({ campo: i.path.join('.'), mensagem: i.message })) }, 400);
+    return c.json({ erro: 'Dados inválidos. Corrija os campos marcados.', detalhes: err.issues.map((i) => ({ campo: i.path.join('.'), mensagem: i.message })) }, 400);
   }
   if (err instanceof SyntaxError) return c.json({ erro: 'JSON inválido.' }, 400);
   console.error(err);

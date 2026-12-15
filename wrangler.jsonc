@@ -25,11 +25,11 @@
     }
   ],
 
-  // Variáveis NÃO secretas. Preencha após configurar o Cloudflare Access (veja README).
+  // Variáveis NÃO secretas do Cloudflare Access (veja README).
   "vars": {
     "AMBIENTE": "producao",
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": "",
-    "ADMIN_EMAIL": ""
+    "ACCESS_TEAM_DOMAIN": "https://lucky-unit-122d.cloudflareaccess.com",
+    "ACCESS_AUD": "e890c87a8016f7d16ed57c7621e64f410b7a5b88833ebfdff0ad94207ee0e909",
+    "ADMIN_EMAIL": "erpprojetol@gmail.com"
   }
 }

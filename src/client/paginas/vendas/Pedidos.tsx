@@ -1,4 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type ComponentType, type FormEvent } from 'react';
+import { AppWindow, CalendarClock, CircleCheck, Columns3, Factory, Hammer, Package, Ruler, Search, TriangleExclamationPoint, X } from 'lucide-react';
+import { avisar } from '../../componentes/Toast';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, ErroApi } from '../../api';
 import { useEu } from '../../App';
@@ -22,6 +24,10 @@ interface Pedido {
   orcamento_id: number;
   criado_em: string;
   atualizado_em: string;
+  pecas: number;
+  area_m2: number;
+  recebido_centavos: number;
+  desde: string | null;
 }
 
 interface Detalhe extends Pedido {
@@ -32,34 +38,68 @@ interface Detalhe extends Pedido {
 
 const hoje = () => new Date().toISOString().slice(0, 10);
 
-/** Painel por etapa: mostra onde cada pedido está e onde há acúmulo ou atraso. */
+/** Painel de produção: um cartão por pedido, arrastável entre as etapas. */
 export function Pedidos() {
   const navegar = useNavigate();
+  const eu = useEu();
+  const podeMover = eu.permissoes.pedidos === 'escrita';
   const [lista, setLista] = useState<Pedido[] | null>(null);
   const [busca, setBusca] = useState('');
+  const [soAtrasados, setSoAtrasados] = useState(false);
   const [encerrados, setEncerrados] = useState(false);
+  const [arrastando, setArrastando] = useState<number | null>(null);
+  const [sobre, setSobre] = useState<string | null>(null);
 
+  const carregar = () => {
+    const q = new URLSearchParams({ ...(encerrados ? {} : { status: 'abertos' }), ...(busca ? { busca } : {}) });
+    return api.get<Pedido[]>(`/pedidos?${q}`).then(setLista);
+  };
   useEffect(() => {
-    const t = setTimeout(() => {
-      const q = new URLSearchParams({ ...(encerrados ? {} : { status: 'abertos' }), ...(busca ? { busca } : {}) });
-      api.get<Pedido[]>(`/pedidos?${q}`).then(setLista);
-    }, 250);
+    const t = setTimeout(carregar, 250);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busca, encerrados]);
 
+  const hojeIso = hoje();
+  const atrasado = (p: Pedido) => !!p.previsao_entrega && p.previsao_entrega < hojeIso && !['concluido', 'cancelado'].includes(p.status);
+  const diasAte = (iso: string) => Math.round((new Date(iso + 'T12:00:00').getTime() - new Date(hojeIso + 'T12:00:00').getTime()) / 86_400_000);
   const colunas = encerrados ? [...ETAPAS_PEDIDO, { chave: 'cancelado', rotulo: 'Cancelado', acao: '' }] : ETAPAS_PEDIDO.filter((e) => e.chave !== 'concluido');
-  const atrasado = (p: Pedido) => p.previsao_entrega && p.previsao_entrega < hoje() && !['concluido', 'cancelado'].includes(p.status);
+  const visiveis = (lista ?? []).filter((p) => !soAtrasados || atrasado(p));
+  const totalAtrasados = (lista ?? []).filter(atrasado).length;
+
+  async function mover(id: number, destino: string) {
+    const p = lista?.find((x) => x.id === id);
+    if (!p || p.status === destino) return;
+    if (['concluido', 'cancelado'].includes(p.status)) return avisar('Pedido encerrado não muda de etapa.', 'erro');
+    if (destino === 'cancelado') return navegar(`/pedidos/${id}`);
+    const anterior = lista;
+    setLista((l) => l!.map((x) => (x.id === id ? { ...x, status: destino } : x))); // resposta imediata na tela
+    try {
+      await api.post(`/pedidos/${id}/andamento`, { status: destino });
+      avisar(`Pedido ${p.numero} → ${ROTULO_ETAPA[destino]}`);
+      carregar();
+    } catch (e) {
+      setLista(anterior);
+      avisar(e instanceof ErroApi ? e.message : 'Não foi possível mover.', 'erro');
+    }
+  }
 
   return (
     <>
       <div className="cabecalho-pagina">
         <div>
-          <h1>Pedidos</h1>
-          <p className="sub">Andamento de cada pedido, da medição à instalação. Os pedidos nascem da aprovação de um orçamento.</p>
+          <h1>Produção</h1>
+          <p className="sub">{podeMover ? 'Arraste os cartões para mudar a etapa.' : 'Andamento de cada pedido.'} Pedidos nascem da aprovação de um orçamento.</p>
         </div>
       </div>
       <div className="barra-ferramentas">
-        <input className="busca" type="search" placeholder="Buscar por número, cliente ou obra…" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <div className="campo-icone">
+          <Search size={16} />
+          <input type="search" placeholder="Buscar por número, cliente ou obra…" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        </div>
+        <button className={`chip ${soAtrasados ? 'ativa' : ''}`} onClick={() => setSoAtrasados(!soAtrasados)}>
+          <TriangleExclamationPoint size={13} /> Atrasados {totalAtrasados > 0 && `(${totalAtrasados})`}
+        </button>
         <label className="check-inline">
           <input type="checkbox" checked={encerrados} onChange={(e) => setEncerrados(e.target.checked)} /> Mostrar concluídos e cancelados
         </label>
@@ -68,31 +108,73 @@ export function Pedidos() {
       {!lista ? (
         <div className="cartao vazio">Carregando…</div>
       ) : lista.length === 0 && !busca ? (
-        <div className="cartao vazio">
-          Nenhum pedido em andamento. Aprove um <Link to="/orcamentos">orçamento</Link> para gerar o primeiro.
+        <div className="cartao estado-vazio">
+          <Columns3 size={32} />
+          <strong>Nenhum pedido em andamento</strong>
+          Aprove um <Link to="/orcamentos">orçamento</Link> para gerar o primeiro pedido.
         </div>
       ) : (
-        <div className="kanban">
+        <div className="kanban" style={{ ['--colunas' as string]: colunas.length }}>
           {colunas.map((col) => {
-            const doCol = lista.filter((p) => p.status === col.chave);
+            const doCol = visiveis.filter((p) => p.status === col.chave);
             const valor = doCol.reduce((s, p) => s + p.valor_total_centavos, 0);
+            const Ic = ICONE_ETAPA[col.chave] ?? Columns3;
             return (
-              <section key={col.chave} className="kanban-coluna">
+              <section
+                key={col.chave}
+                className={`kanban-coluna ${sobre === col.chave ? 'sobre' : ''}`}
+                onDragOver={(e) => { if (podeMover && arrastando) { e.preventDefault(); setSobre(col.chave); } }}
+                onDragLeave={() => setSobre((s) => (s === col.chave ? null : s))}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setSobre(null);
+                  const id = arrastando;
+                  setArrastando(null);
+                  if (id) mover(id, col.chave);
+                }}
+              >
                 <header>
+                  <Ic size={15} />
                   <strong>{col.rotulo}</strong>
                   <span className="contador">{doCol.length}</span>
                   {doCol.length > 0 && <small>{dinheiro(valor)}</small>}
                 </header>
-                {doCol.map((p) => (
-                  <button key={p.id} className={`kanban-cartao ${atrasado(p) ? 'atrasado' : ''}`} onClick={() => navegar(`/pedidos/${p.id}`)}>
-                    <span className="topo"><code>{p.numero}</code><span>{dinheiro(p.valor_total_centavos)}</span></span>
-                    <strong>{p.cliente_nome}</strong>
-                    {p.obra_nome && <small>{p.obra_nome}</small>}
-                    <small className={atrasado(p) ? 'texto-erro' : ''}>
-                      {p.previsao_entrega ? `${atrasado(p) ? 'Atrasado · ' : 'Entrega '}${dataBR(p.previsao_entrega)}` : 'Sem previsão de entrega'}
-                    </small>
-                  </button>
-                ))}
+                {doCol.length === 0 && <div className="kanban-vazio">{podeMover ? 'Arraste um pedido para cá' : 'Vazio'}</div>}
+                {doCol.map((p) => {
+                  const dias = p.previsao_entrega ? diasAte(p.previsao_entrega) : null;
+                  const pctRecebido = p.valor_total_centavos ? Math.min(100, (p.recebido_centavos / p.valor_total_centavos) * 100) : 0;
+                  return (
+                    <button
+                      key={p.id}
+                      className={`kanban-cartao ${arrastando === p.id ? 'arrastando' : ''}`}
+                      draggable={podeMover && !['concluido', 'cancelado'].includes(p.status)}
+                      onDragStart={(e) => { setArrastando(p.id); e.dataTransfer.effectAllowed = 'move'; }}
+                      onDragEnd={() => { setArrastando(null); setSobre(null); }}
+                      onClick={() => navegar(`/pedidos/${p.id}`)}
+                    >
+                      <span className="topo"><code>{p.numero}</code><span>{dinheiro(p.valor_total_centavos)}</span></span>
+                      <span className="cliente">{p.cliente_nome}</span>
+                      {p.obra_nome && <span className="obra">{p.obra_nome}</span>}
+                      <span className="metas">
+                        {dias == null ? (
+                          <span className="meta"><CalendarClock size={12} /> Sem previsão</span>
+                        ) : (
+                          <span className={`meta ${dias < 0 && !['concluido', 'cancelado'].includes(p.status) ? 'atrasado' : dias <= 5 && !['concluido', 'cancelado'].includes(p.status) ? 'proximo' : ''}`}>
+                            <CalendarClock size={12} />
+                            {dias < 0 && !['concluido', 'cancelado'].includes(p.status) ? `${-dias}d de atraso` : dias === 0 ? 'Entrega hoje' : dataBR(p.previsao_entrega)}
+                          </span>
+                        )}
+                        {p.pecas > 0 && <span className="meta"><AppWindow size={12} /> {p.pecas} {p.pecas === 1 ? 'peça' : 'peças'}</span>}
+                        {p.area_m2 > 0 && <span className="meta"><Ruler size={12} /> {numero(p.area_m2)} m²</span>}
+                      </span>
+                      <span className="recebido-barra" title={`Recebido ${dinheiro(p.recebido_centavos)}`}><span style={{ display: 'block', height: '100%', width: `${pctRecebido}%`, background: 'var(--ok)' }} /></span>
+                      <span className="rodape">
+                        <span>Recebido {Math.round(pctRecebido)}%</span>
+                        {p.desde && <span>nesta etapa há {Math.max(0, -diasAte(p.desde.slice(0, 10)))}d</span>}
+                      </span>
+                    </button>
+                  );
+                })}
               </section>
             );
           })}
@@ -101,6 +183,15 @@ export function Pedidos() {
     </>
   );
 }
+
+const ICONE_ETAPA: Record<string, ComponentType<{ size?: number }>> = {
+  medicao: Ruler,
+  producao: Factory,
+  pronto: Package,
+  instalacao: Hammer,
+  concluido: CircleCheck,
+  cancelado: X,
+};
 
 export function PedidoDetalhe() {
   const { id } = useParams();

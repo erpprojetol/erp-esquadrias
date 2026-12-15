@@ -1,5 +1,3 @@
-# Copie para .dev.vars (este arquivo NÃO vai para o GitHub) e ajuste.
-# Só funciona acessando por localhost: em produção o login do Cloudflare Access é obrigatório.
-AMBIENTE=desenvolvimento
-DEV_EMAIL=voce@suaempresa.com.br
+# Copie para .dev.vars (este arquivo NÃO vai para o GitHub).
+# E-mail do administrador para o cadastro inicial (quando o banco está vazio).
 ADMIN_EMAIL=voce@suaempresa.com.br

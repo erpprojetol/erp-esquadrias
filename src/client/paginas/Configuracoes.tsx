@@ -37,7 +37,7 @@ export function Configuracoes() {
   if (!valores) return <div className="cartao vazio">Carregando…</div>;
   return (
     <>
-      <h1>Configurações</h1>
+      <h1>Padrões do sistema</h1>
       <p className="sub">Valores padrão dos orçamentos e dados que aparecem na proposta.</p>
       {msg && <div className={`aviso ${msg.tipo}`}>{msg.texto}</div>}
       <form className="cartao grade-campos" onSubmit={salvar} style={{ maxWidth: 820 }}>

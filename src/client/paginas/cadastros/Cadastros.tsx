@@ -1,22 +1,23 @@
 import { useNavigate } from 'react-router-dom';
+import { AppWindow, Layers, Palette, Rows3, Truck, Users } from 'lucide-react';
 import { Cadastro, type Campo } from '../../componentes/Cadastro';
 import { dinheiro, formatarDocumento, numero, opcoes, ROTULOS } from '../../formato';
 
 const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ');
 
 const camposPessoa: Campo[] = [
-  { nome: 'tipo_pessoa', rotulo: 'Tipo', tipo: 'selecao', obrigatorio: true, opcoes: [{ valor: 'F', rotulo: 'Pessoa física' }, { valor: 'J', rotulo: 'Pessoa jurídica' }], largura: 'terco' },
-  { nome: 'documento', rotulo: 'CPF / CNPJ', largura: 'terco', ajuda: 'Aceita CNPJ alfanumérico' },
-  { nome: 'inscricao_estadual', rotulo: 'Inscrição estadual', largura: 'terco', mostrarSe: (v) => v.tipo_pessoa === 'J' },
-  { nome: 'nome', rotulo: 'Nome / Razão social', obrigatorio: true, largura: 'inteira' },
+  { nome: 'tipo_pessoa', rotulo: 'Tipo', tipo: 'selecao', segmentado: true, obrigatorio: true, opcoes: [{ valor: 'F', rotulo: 'Pessoa física' }, { valor: 'J', rotulo: 'Pessoa jurídica' }], largura: 'inteira' },
+  { nome: 'documento', rotulo: 'CPF / CNPJ', largura: 'metade', placeholder: '000.000.000-00 ou 00.000.000/0000-00', ajuda: 'Validado automaticamente (aceita CNPJ alfanumérico)' },
+  { nome: 'inscricao_estadual', rotulo: 'Inscrição estadual', largura: 'metade', placeholder: 'Opcional', mostrarSe: (v) => v.tipo_pessoa === 'J' },
+  { nome: 'nome', rotulo: 'Nome / Razão social', obrigatorio: true, largura: 'inteira', placeholder: 'Ex.: Maria Souza ou Construtora Horizonte Ltda' },
   { nome: 'nome_fantasia', rotulo: 'Nome fantasia', largura: 'inteira', mostrarSe: (v) => v.tipo_pessoa === 'J' },
-  { nome: 'telefone', rotulo: 'Telefone', largura: 'terco', secao: 'Contato' },
-  { nome: 'whatsapp', rotulo: 'WhatsApp', largura: 'terco', secao: 'Contato' },
-  { nome: 'email', rotulo: 'E-mail', tipo: 'email', largura: 'terco', secao: 'Contato' },
-  { nome: 'cep', rotulo: 'CEP', largura: 'terco', secao: 'Endereço' },
-  { nome: 'logradouro', rotulo: 'Rua / Avenida', secao: 'Endereço', largura: 'metade' },
+  { nome: 'telefone', rotulo: 'Telefone', largura: 'metade', secao: 'Contato', placeholder: '(00) 0000-0000' },
+  { nome: 'whatsapp', rotulo: 'WhatsApp', largura: 'metade', secao: 'Contato', placeholder: '(00) 00000-0000' },
+  { nome: 'email', rotulo: 'E-mail', tipo: 'email', largura: 'inteira', secao: 'Contato', placeholder: 'nome@empresa.com.br' },
+  { nome: 'cep', rotulo: 'CEP', largura: 'terco', secao: 'Endereço', placeholder: '00000-000' },
+  { nome: 'logradouro', rotulo: 'Rua / Avenida', secao: 'Endereço', largura: 'terco' },
   { nome: 'numero', rotulo: 'Número', largura: 'terco', secao: 'Endereço' },
-  { nome: 'complemento', rotulo: 'Complemento', largura: 'terco', secao: 'Endereço' },
+  { nome: 'complemento', rotulo: 'Complemento', largura: 'terco', secao: 'Endereço', placeholder: 'Apto, bloco, sala…' },
   { nome: 'bairro', rotulo: 'Bairro', largura: 'terco', secao: 'Endereço' },
   { nome: 'cidade', rotulo: 'Cidade', largura: 'metade', secao: 'Endereço' },
   { nome: 'uf', rotulo: 'UF', tipo: 'selecao', opcoes: UFS.map((u) => ({ valor: u, rotulo: u })), largura: 'terco', secao: 'Endereço' },
@@ -31,6 +32,7 @@ export function Clientes() {
       titulo="Clientes"
       singular="cliente"
       endpoint="/cadastros/clientes"
+      icone={Users}
       padrao={{ tipo_pessoa: 'F' }}
       campos={camposPessoa}
       colunas={[
@@ -54,6 +56,7 @@ export function Fornecedores() {
       titulo="Fornecedores"
       singular="fornecedor"
       endpoint="/cadastros/fornecedores"
+      icone={Truck}
       padrao={{ tipo_pessoa: 'J' }}
       campos={campos}
       colunas={[
@@ -73,6 +76,7 @@ export function Linhas() {
       subtitulo="Linhas de produto: Suprema, Gold, linhas de PVC e outras."
       singular="linha"
       endpoint="/cadastros/linhas"
+      icone={Rows3}
       padrao={{ material_base: 'aluminio' }}
       campos={[
         { nome: 'nome', rotulo: 'Nome da linha', obrigatorio: true },
@@ -96,6 +100,7 @@ export function Cores() {
       subtitulo="O acréscimo é aplicado sobre o custo dos perfis no orçamento."
       singular="cor"
       endpoint="/cadastros/cores"
+      icone={Palette}
       padrao={{ tipo: 'pintura', acrescimo_percentual: 0 }}
       campos={[
         { nome: 'nome', rotulo: 'Nome', obrigatorio: true, placeholder: 'Ex.: Preto fosco, Branco, Bronze 1002' },
@@ -121,6 +126,7 @@ export function Materiais() {
       subtitulo="Perfis, vidros, ferragens, acessórios e serviços, com o custo de compra."
       singular="material"
       endpoint="/cadastros/materiais"
+      icone={Layers}
       padrao={{ categoria: 'perfil', material_base: 'aluminio', unidade_compra: 'kg', comprimento_barra_mm: 6000 }}
       filtros={[
         { nome: 'categoria', rotulo: 'Categoria', opcoes: opcoes(ROTULOS.categoria) },
@@ -161,6 +167,7 @@ export function Tipologias() {
       subtitulo="Modelos de esquadria. A composição calcula materiais e custo a partir da largura e altura."
       singular="tipologia"
       endpoint="/cadastros/tipologias"
+      icone={AppWindow}
       padrao={{ abertura: 'correr', folhas: 2, mao_obra_centavos: 0 }}
       campos={[
         { nome: 'codigo', rotulo: 'Código', obrigatorio: true, largura: 'terco' },

@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
+import { X } from 'lucide-react';
 
 export function Modal(p: { titulo: string; aoFechar: () => void; children: ReactNode; rodape?: ReactNode; largo?: boolean }) {
   useEffect(() => {
@@ -11,7 +12,9 @@ export function Modal(p: { titulo: string; aoFechar: () => void; children: React
       <div className={`modal ${p.largo ? 'largo' : ''}`} role="dialog" aria-modal="true" aria-label={p.titulo}>
         <header>
           <h2>{p.titulo}</h2>
-          <button type="button" className="fechar" onClick={p.aoFechar} aria-label="Fechar">×</button>
+          <button type="button" className="fechar" onClick={p.aoFechar} aria-label="Fechar">
+            <X size={18} />
+          </button>
         </header>
         <div className="modal-corpo">{p.children}</div>
         {p.rodape && <footer>{p.rodape}</footer>}

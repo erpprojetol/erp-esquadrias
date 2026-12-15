@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { FileText, Plus, Search } from 'lucide-react';
 import { api, ErroApi } from '../../api';
 import { useEu } from '../../App';
 import { dinheiro } from '../../formato';
@@ -34,6 +35,14 @@ export function Orcamentos() {
   const [status, setStatus] = useState('');
   const [busca, setBusca] = useState('');
   const [novo, setNovo] = useState(false);
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (params.get('novo') && eu.permissoes.pedidos === 'escrita') {
+      setNovo(true);
+      setParams({}, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -53,7 +62,7 @@ export function Orcamentos() {
           <h1>Orçamentos</h1>
           <p className="sub">Monte o orçamento com as tipologias e gere o pedido na aprovação.</p>
         </div>
-        {eu.permissoes.pedidos === 'escrita' && <button onClick={() => setNovo(true)}>+ Novo orçamento</button>}
+        {eu.permissoes.pedidos === 'escrita' && <button onClick={() => setNovo(true)}><Plus size={16} /> Novo orçamento</button>}
       </div>
 
       {!status && enviados.length > 0 && (
@@ -79,13 +88,20 @@ export function Orcamentos() {
             </button>
           ))}
         </div>
-        <input className="busca" type="search" placeholder="Buscar por número, cliente ou obra…" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <div className="campo-icone">
+          <Search size={16} />
+          <input type="search" placeholder="Buscar por número, cliente ou obra…" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        </div>
       </div>
 
       {!lista ? (
         <div className="cartao vazio">Carregando…</div>
       ) : lista.length === 0 ? (
-        <div className="cartao vazio">Nenhum orçamento {status ? 'nesta situação' : 'ainda'}.</div>
+        <div className="cartao estado-vazio">
+          <FileText size={32} />
+          <strong>Nenhum orçamento {status ? 'nesta situação' : 'ainda'}</strong>
+          {!status && eu.permissoes.pedidos === 'escrita' && <div><button className="secundario" onClick={() => setNovo(true)}><Plus size={15} /> Criar o primeiro orçamento</button></div>}
+        </div>
       ) : (
         <table className="tabela clicavel">
           <thead>

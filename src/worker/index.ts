@@ -3,6 +3,7 @@ import { secureHeaders } from 'hono/secure-headers';
 import { z, ZodError } from 'zod';
 import type { AppEnv } from './tipos';
 import { ErroAcesso, exigirLogin, origemValida } from './autenticacao';
+import { rotasAuth } from './rotas/auth';
 import { PERFIS, permissoesDe } from './permissoes';
 import { rotasUsuarios } from './rotas/usuarios';
 import { rotasAuditoria } from './rotas/auditoria';
@@ -13,6 +14,7 @@ import { rotasConfiguracoes } from './rotas/configuracoes';
 import { rotasFinanceiro } from './rotas/financeiro';
 import { rotasCustos } from './rotas/custos';
 import { rotasDre } from './rotas/dre';
+import { rotasBusca } from './rotas/busca';
 import { ErroNegocio } from './lib/crud';
 
 z.config(z.locales.ptBR()); // mensagens de validação em português
@@ -32,12 +34,14 @@ api.use(async (c, next) => {
   if (!origemValida(c.req.raw)) throw new ErroAcesso(403, 'Origem da requisição não permitida.');
   await next();
 });
+api.route('/auth', rotasAuth);
 api.use(exigirLogin);
 
 api.get('/eu', (c) => {
   const u = c.get('usuario');
   return c.json({
     usuario: { id: u.id, email: u.email, nome: u.nome, perfil: u.perfil },
+    trocar_senha: !!u.trocar_senha,
     perfilRotulo: PERFIS[u.perfil].rotulo,
     permissoes: permissoesDe(u.perfil),
   });
@@ -52,11 +56,12 @@ api.route('/configuracoes', rotasConfiguracoes);
 api.route('/financeiro', rotasFinanceiro);
 api.route('/custos', rotasCustos);
 api.route('/dre', rotasDre);
+api.route('/busca', rotasBusca);
 
 api.notFound((c) => c.json({ erro: 'Rota não encontrada.' }, 404));
 
 api.onError((err, c) => {
-  if (err instanceof ErroAcesso) return c.json({ erro: err.message }, err.status);
+  if (err instanceof ErroAcesso) return c.json({ erro: err.message, codigo: err.codigo }, err.status);
   if (err instanceof ErroNegocio) return c.json({ erro: err.message }, err.status);
   if (err instanceof ZodError) {
     return c.json({ erro: 'Dados inválidos. Corrija os campos marcados.', detalhes: err.issues.map((i) => ({ campo: i.path.join('.'), mensagem: i.message })) }, 400);

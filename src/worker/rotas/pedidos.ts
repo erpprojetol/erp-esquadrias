@@ -22,7 +22,12 @@ const dataISO = z
 
 const SQL_PED = `
   SELECT p.*, c.nome AS cliente_nome, c.telefone AS cliente_telefone, c.whatsapp AS cliente_whatsapp,
-         o.seq AS orcamento_seq, o.ano AS orcamento_ano, o.revisao AS orcamento_revisao
+         o.seq AS orcamento_seq, o.ano AS orcamento_ano, o.revisao AS orcamento_revisao,
+         (SELECT COALESCE(SUM(i.quantidade), 0) FROM orcamento_itens i WHERE i.orcamento_id = p.orcamento_id) AS pecas,
+         (SELECT ROUND(COALESCE(SUM(i.largura_mm * i.altura_mm * i.quantidade), 0) / 1000000.0, 2) FROM orcamento_itens i WHERE i.orcamento_id = p.orcamento_id) AS area_m2,
+         (SELECT COALESCE(SUM(b.valor_centavos), 0) FROM baixas b JOIN lancamentos l ON l.id = b.lancamento_id
+            WHERE l.pedido_id = p.id AND l.tipo = 'receber' AND b.estornado = 0) AS recebido_centavos,
+         (SELECT MAX(h.criado_em) FROM pedido_historico h WHERE h.pedido_id = p.id AND h.status IS NOT NULL) AS desde
   FROM pedidos p JOIN clientes c ON c.id = p.cliente_id JOIN orcamentos o ON o.id = p.orcamento_id`;
 
 export const rotasPedidos = new Hono<AppEnv>()

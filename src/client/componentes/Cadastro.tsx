@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ComponentType, type FormEvent, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { CreditCard, Inbox, MapPin, Phone, Plus, Ruler, Search, StickyNote, X } from 'lucide-react';
 import { api, ErroApi } from '../api';
+import { avisar } from './Toast';
 import { useEu } from '../App';
 import { centavosParaTexto, lerDinheiro, lerNumero, numeroParaTexto } from '../formato';
 
@@ -23,7 +26,18 @@ export interface Campo {
   placeholder?: string;
   mostrarSe?: (valores: Record<string, any>) => boolean;
   secao?: string;
+  /** Mostra as opções como botões lado a lado (poucas opções). */
+  segmentado?: boolean;
 }
+
+const ICONES_SECAO: Record<string, ComponentType<{ size?: number }>> = {
+  Contato: Phone,
+  Endereço: MapPin,
+  Observações: StickyNote,
+  'Compra e custo': CreditCard,
+  Medidas: Ruler,
+  'Limites de medida': Ruler,
+};
 
 export interface Coluna {
   rotulo: string;
@@ -42,6 +56,8 @@ interface Props {
   /** Ações extras no rodapé do formulário de um registro existente. */
   acoesExtras?: (r: Registro) => ReactNode;
   filtros?: { nome: string; rotulo: string; opcoes: Opcao[] }[];
+  /** Ícone do estado vazio. */
+  icone?: ComponentType<{ size?: number }>;
 }
 
 export function Cadastro(p: Props) {
@@ -53,6 +69,16 @@ export function Cadastro(p: Props) {
   const [situacao, setSituacao] = useState<'ativos' | 'inativos' | 'todos'>('ativos');
   const [filtros, setFiltros] = useState<Record<string, string>>({});
   const [aberto, setAberto] = useState<Registro | 'novo' | null>(null);
+  const [params, setParams] = useSearchParams();
+
+  // Atalhos vindos da pesquisa global: ?novo=1 abre o formulário; ?abrir=ID abre um registro.
+  useEffect(() => {
+    const abrir = params.get('abrir');
+    if (params.get('novo') && podeEditar) setAberto('novo');
+    else if (abrir) api.get<Registro>(`${p.endpoint}/${Number(abrir)}`).then(setAberto).catch(() => {});
+    if (params.get('novo') || abrir) setParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params]);
 
   const carregar = useCallback(() => {
     const q = new URLSearchParams({ situacao, ...(busca ? { busca } : {}), ...Object.fromEntries(Object.entries(filtros).filter(([, v]) => v)) });
@@ -74,11 +100,14 @@ export function Cadastro(p: Props) {
           <h1>{p.titulo}</h1>
           {p.subtitulo && <p className="sub">{p.subtitulo}</p>}
         </div>
-        {podeEditar && <button onClick={() => setAberto('novo')}>+ Novo {p.singular}</button>}
+        {podeEditar && <button onClick={() => setAberto('novo')}><Plus size={16} /> Novo {p.singular}</button>}
       </div>
 
       <div className="barra-ferramentas">
-        <input className="busca" type="search" placeholder="Buscar…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />
+        <div className="campo-icone">
+          <Search size={16} />
+          <input type="search" placeholder="Buscar…  (atalho: /)" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar" />
+        </div>
         {p.filtros?.map((f) => (
           <select key={f.nome} value={filtros[f.nome] ?? ''} onChange={(e) => setFiltros({ ...filtros, [f.nome]: e.target.value })} aria-label={f.rotulo}>
             <option value="">{f.rotulo}: todos</option>
@@ -95,8 +124,13 @@ export function Cadastro(p: Props) {
       {carregando ? (
         <div className="cartao vazio">Carregando…</div>
       ) : lista.length === 0 ? (
-        <div className="cartao vazio">
-          {busca ? 'Nada encontrado para essa busca.' : `Nenhum ${p.singular} cadastrado ainda.`}
+        <div className="cartao estado-vazio">
+          {(() => { const Ic = p.icone ?? Inbox; return <Ic size={32} />; })()}
+          <strong>{busca ? 'Nada encontrado' : `Nenhum ${p.singular} por aqui`}</strong>
+          {busca ? 'Tente outro termo de busca.' : situacao === 'ativos' ? `Cadastre o primeiro ${p.singular} para começar.` : 'Nada nesta situação.'}
+          {!busca && podeEditar && situacao === 'ativos' && (
+            <div><button className="secundario" onClick={() => setAberto('novo')}><Plus size={15} /> Cadastrar {p.singular}</button></div>
+          )}
         </div>
       ) : (
         <table className="tabela clicavel">
@@ -163,6 +197,25 @@ function Formulario(
     return () => window.removeEventListener('keydown', esc);
   }, [p]);
 
+  // CEP com 8 dígitos: busca o endereço e preenche rua, bairro, cidade e UF.
+  const cep = (valores.cep ?? '').replace(/\D/g, '');
+  useEffect(() => {
+    if (cep.length !== 8 || p.somenteLeitura || !p.campos.some((c) => c.nome === 'logradouro')) return;
+    api
+      .get<{ logradouro: string; bairro: string; cidade: string; uf: string }>(`/busca/cep/${cep}`)
+      .then((e) =>
+        setValores((v) => ({
+          ...v,
+          logradouro: e.logradouro || v.logradouro,
+          bairro: e.bairro || v.bairro,
+          cidade: e.cidade || v.cidade,
+          uf: e.uf || v.uf,
+        })),
+      )
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cep]);
+
   const visiveis = useMemo(() => p.campos.filter((c) => !c.mostrarSe || c.mostrarSe(valores)), [p.campos, valores]);
 
   function montarPayload(): Record<string, any> | null {
@@ -193,6 +246,7 @@ function Formulario(
     try {
       if (p.registro) await api.put(`${p.endpoint}/${p.registro.id}`, payload);
       else await api.post(p.endpoint, payload);
+      avisar(p.registro ? 'Alterações salvas.' : `${p.singular[0].toUpperCase() + p.singular.slice(1)} cadastrado.`);
       p.aoSalvar();
     } catch (err) {
       if (err instanceof ErroApi) {
@@ -209,6 +263,7 @@ function Formulario(
     const desativar = !!p.registro.ativo;
     if (desativar && !confirm(`Inativar este ${p.singular}? Ele deixa de aparecer nas listas, mas o histórico é mantido.`)) return;
     await api.patch(`${p.endpoint}/${p.registro.id}/ativo`, { ativo: !desativar });
+    avisar(desativar ? 'Registro inativado.' : 'Registro reativado.');
     p.aoSalvar();
   }
 
@@ -217,15 +272,22 @@ function Formulario(
     <div className="painel-fundo" onMouseDown={(e) => e.target === e.currentTarget && p.aoFechar()}>
       <form className="painel" onSubmit={salvar} role="dialog" aria-modal="true" aria-label={p.singular}>
         <header>
-          <h2>{p.registro ? `Editar ${p.singular}` : `Novo ${p.singular}`}</h2>
-          <button type="button" className="fechar" onClick={p.aoFechar} aria-label="Fechar">×</button>
+          <div>
+            <h2>{p.registro ? `Editar ${p.singular}` : `Novo ${p.singular}`}</h2>
+            <p>Campos com * são obrigatórios.</p>
+          </div>
+          <button type="button" className="fechar" onClick={p.aoFechar} aria-label="Fechar"><X size={18} /></button>
         </header>
         <div className="painel-corpo">
           {erroGeral && <div className="aviso erro">{erroGeral}</div>}
           {p.registro && !p.registro.ativo && <div className="aviso">Este registro está inativo.</div>}
           <div className="grade-campos">
             {visiveis.map((c) => {
-              const titulo = c.secao && c.secao !== secaoAtual ? ((secaoAtual = c.secao), <h3 key={'s' + c.secao} className="secao">{c.secao}</h3>) : null;
+              const IcSecao = c.secao ? ICONES_SECAO[c.secao] : undefined;
+              const titulo =
+                c.secao && c.secao !== secaoAtual
+                  ? ((secaoAtual = c.secao), <h3 key={'s' + c.secao} className="secao">{IcSecao && <IcSecao size={15} />}{c.secao}</h3>)
+                  : null;
               const opts = c.opcoes ?? opcoesRemotas[c.nome] ?? [];
               const comum = {
                 id: `campo-${c.nome}`,
@@ -241,7 +303,23 @@ function Formulario(
                     {c.rotulo}
                     {c.obrigatorio && <span className="obrig"> *</span>}
                   </span>
-                  {c.tipo === 'selecao' ? (
+                  {c.tipo === 'selecao' && c.segmentado ? (
+                    <div className="segmentado" role="radiogroup" aria-label={c.rotulo}>
+                      {opts.map((o) => (
+                        <button
+                          type="button"
+                          key={o.valor}
+                          role="radio"
+                          aria-checked={valores[c.nome] === o.valor}
+                          className={valores[c.nome] === o.valor ? 'ativa' : ''}
+                          disabled={p.somenteLeitura}
+                          onClick={() => setValores({ ...valores, [c.nome]: o.valor })}
+                        >
+                          {o.rotulo}
+                        </button>
+                      ))}
+                    </div>
+                  ) : c.tipo === 'selecao' ? (
                     <select {...comum}>
                       {!c.obrigatorio && <option value="">—</option>}
                       {opts.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
@@ -256,7 +334,7 @@ function Formulario(
                       placeholder={c.placeholder ?? (c.tipo === 'dinheiro' ? '0,00' : undefined)}
                     />
                   )}
-                  {erros[c.nome] ? <small className="erro-campo">{erros[c.nome]}</small> : c.ajuda && <small>{c.ajuda}</small>}
+                  {erros[c.nome] ? <small className="erro-campo">{erros[c.nome]}</small> : c.nome === 'cep' && !p.somenteLeitura ? <small>Preenche o endereço automaticamente</small> : c.ajuda && <small>{c.ajuda}</small>}
                 </label>,
               ];
             })}

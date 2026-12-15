@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowDownLeft, ArrowUpRight, Inbox, Plus, Search } from 'lucide-react';
+import { avisar } from '../../componentes/Toast';
 import { api, ErroApi } from '../../api';
 import { useEu } from '../../App';
 import { centavosParaTexto, dinheiro, lerDinheiro } from '../../formato';
@@ -114,6 +116,10 @@ export function Lancamentos({ tipo }: { tipo: Tipo }) {
       setPedidoInicial(params.get('pedido') ?? '');
       setAberto('novo');
       setParams({}, { replace: true });
+    } else if (params.get('abrir')) {
+      const id = Number(params.get('abrir'));
+      api.get<Lancamento>(`/financeiro/lancamentos/${id}`).then(setAberto).catch(() => {});
+      setParams({}, { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -142,7 +148,7 @@ export function Lancamentos({ tipo }: { tipo: Tipo }) {
               : 'Ligue as compras e despesas ao pedido para ter o custo real de cada obra.'}
           </p>
         </div>
-        {podeEscrever && <button onClick={() => setAberto('novo')}>+ {receber ? 'Nova receita' : 'Nova despesa'}</button>}
+        {podeEscrever && <button onClick={() => setAberto('novo')}><Plus size={16} /> {receber ? 'Nova receita' : 'Nova despesa'}</button>}
       </div>
 
       <div className="barra-ferramentas">
@@ -151,7 +157,10 @@ export function Lancamentos({ tipo }: { tipo: Tipo }) {
             <button key={s.valor} className={situacao === s.valor ? 'ativa' : ''} onClick={() => setSituacao(s.valor)}>{s.rotulo}</button>
           ))}
         </div>
-        <input className="busca" type="search" placeholder="Buscar descrição, pessoa ou documento…" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <div className="campo-icone">
+          <Search size={16} />
+          <input type="search" placeholder="Buscar descrição, pessoa ou documento…" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        </div>
         <label className="filtro-data">{situacao === 'pagos' ? 'Pago de' : 'Vence de'}<input type="date" value={de} onChange={(e) => setDe(e.target.value)} /></label>
         <label className="filtro-data">até<input type="date" value={ate} onChange={(e) => setAte(e.target.value)} /></label>
       </div>
@@ -159,7 +168,11 @@ export function Lancamentos({ tipo }: { tipo: Tipo }) {
       {!dados ? (
         <div className="cartao vazio">Carregando…</div>
       ) : dados.lancamentos.length === 0 ? (
-        <div className="cartao vazio">Nada por aqui com esses filtros.</div>
+        <div className="cartao estado-vazio">
+          {receber ? <ArrowDownLeft size={32} /> : <ArrowUpRight size={32} />}
+          <strong>{situacao === 'abertos' ? 'Nada em aberto' : 'Nada por aqui'}</strong>
+          {situacao === 'abertos' ? (receber ? 'Nenhuma conta a receber pendente.' : 'Nenhuma conta a pagar pendente.') : 'Nenhum lançamento com esses filtros.'}
+        </div>
       ) : (
         <>
           <table className="tabela clicavel lancamentos">
@@ -312,6 +325,7 @@ function LancamentoModal(p: {
         }
         await api.post('/financeiro/lancamentos', corpo);
       }
+      avisar(l ? 'Lançamento atualizado.' : 'Lançamento criado.');
       p.aoMudar();
     } catch (err) {
       setErro(err instanceof ErroApi ? [err.message, ...(err.detalhes?.map((d) => d.mensagem) ?? [])].join(' ') : 'Erro ao salvar.');
@@ -547,6 +561,7 @@ export function BaixaModal({ lancamento: l, contas, aoFechar, aoSalvar }: { lanc
         data: f.data, valor_centavos: valor, juros_centavos: juros, desconto_centavos: desconto,
         conta_bancaria_id: Number(f.conta), forma: f.forma, observacao: f.observacao,
       });
+      avisar(receber ? 'Recebimento registrado.' : 'Pagamento registrado.');
       aoSalvar();
     } catch (err) {
       setErro(err instanceof ErroApi ? [err.message, ...(err.detalhes?.map((d) => d.mensagem) ?? [])].join(' ') : 'Erro.');
@@ -589,4 +604,15 @@ export function BaixaModal({ lancamento: l, contas, aoFechar, aoSalvar }: { lanc
       </form>
     </Modal>
   );
+}
+
+/** Abre um lançamento vindo da pesquisa global, na lista certa (pagar ou receber). */
+export function AbrirLancamento() {
+  const { id } = useParams();
+  const [tipo, setTipo] = useState<Tipo | null>(null);
+  useEffect(() => {
+    api.get<Lancamento>(`/financeiro/lancamentos/${id}`).then((l) => setTipo(l.tipo)).catch(() => setTipo('pagar'));
+  }, [id]);
+  if (!tipo) return <div className="cartao vazio"><Inbox size={16} /> Abrindo…</div>;
+  return <Navigate to={`/financeiro/${tipo}?abrir=${id}`} replace />;
 }

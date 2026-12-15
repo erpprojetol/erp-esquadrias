@@ -12,6 +12,7 @@ async function requisicao<T>(metodo: string, caminho: string, corpo?: unknown): 
     body: corpo === undefined ? undefined : JSON.stringify(corpo),
   });
   const dados = await resp.json().catch(() => ({}));
+  if (resp.status === 401 && dados.codigo === 'nao_autenticado') window.dispatchEvent(new Event('erp-sessao-expirada'));
   if (!resp.ok) throw new ErroApi(resp.status, dados.erro ?? `Erro ${resp.status}`, dados.detalhes);
   return dados as T;
 }
@@ -29,6 +30,7 @@ export type Acesso = 'escrita' | 'leitura' | null;
 
 export interface Eu {
   usuario: { id: number; email: string; nome: string; perfil: Perfil };
+  trocar_senha: boolean;
   perfilRotulo: string;
   permissoes: Record<string, Acesso>;
 }
@@ -39,6 +41,9 @@ export interface Usuario {
   nome: string;
   perfil: Perfil;
   ativo: number;
+  trocar_senha: number;
+  tem_senha: number;
+  ultimo_acesso: string | null;
   criado_em: string;
 }
 

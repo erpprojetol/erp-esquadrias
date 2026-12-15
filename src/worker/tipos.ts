@@ -5,12 +5,10 @@ export interface Env {
   AMBIENTE: string;
   /** Ex.: https://minhaempresa.cloudflareaccess.com */
   ACCESS_TEAM_DOMAIN: string;
-  /** "Application Audience (AUD) Tag" da aplicação no Cloudflare Access. */
+  /** Opcional. Usados só para o admin atual criar a senha enquanto o Access estiver ligado. */
   ACCESS_AUD: string;
   /** E-mail que vira administrador no primeiro acesso (quando não há usuários). */
   ADMIN_EMAIL: string;
-  /** Somente em desenvolvimento local (.dev.vars). Nunca configure em produção. */
-  DEV_EMAIL?: string;
 }
 
 export type Perfil = 'admin' | 'financeiro' | 'comercial' | 'producao';
@@ -21,6 +19,8 @@ export interface Usuario {
   nome: string;
   perfil: Perfil;
   ativo: number;
+  trocar_senha: number;
+  ultimo_acesso?: string | null;
   criado_em: string;
   atualizado_em: string;
 }

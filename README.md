@@ -19,15 +19,25 @@ Roda inteiro no Cloudflare (Workers + banco D1) e é publicado automaticamente a
 
 | Camada | O que faz |
 |---|---|
-| **Cloudflare Access** | Bloqueia o site inteiro antes de chegar ao ERP. Só e-mails autorizados passam (login por código enviado ao e-mail ou Google). |
-| **Validação do token no servidor** | Cada chamada à API confere a assinatura do token do Access, a equipe e a aplicação. Sem token válido, nada é respondido, mesmo se alguém achar outro endereço do Worker. |
-| **Falha fechada** | Se o Access não estiver configurado, o sistema recusa tudo em vez de ficar aberto. |
-| **Cadastro de usuários** | Ter acesso pelo Access não basta: o e-mail precisa estar cadastrado e ativo no ERP. |
+| **Login com e-mail e senha** | Cada pessoa tem o próprio acesso. Senhas guardadas só como hash PBKDF2-SHA256 com sal (nunca em texto). |
+| **Sessão em cookie seguro** | Cookie `__Host-` HttpOnly, Secure e SameSite; expira após 12h sem uso e no máximo 7 dias. Sair encerra a sessão no servidor. |
+| **Proteção contra força bruta** | 5 senhas erradas para o mesmo e-mail (ou 30 do mesmo IP) bloqueiam por 15 minutos. |
+| **Senha provisória** | O administrador cria o usuário (ou gera nova senha) e a pessoa é obrigada a trocar no primeiro acesso. |
 | **Perfis** | Administrador, Financeiro, Comercial e Produção, com leitura ou escrita por módulo (`src/worker/permissoes.ts`). |
 | **Proteção CSRF** | Requisições que alteram dados só são aceitas quando vêm do próprio site. |
 | **Validação de dados** | Todo dado recebido é validado no servidor antes de ir para o banco. |
-| **Auditoria** | Toda alteração grava quem, quando, IP, e os dados antes e depois. O banco impede que a auditoria seja alterada ou apagada. |
+| **Auditoria** | Toda alteração (e cada login) grava quem, quando, IP, e os dados antes e depois. O banco impede que a auditoria seja alterada ou apagada. |
 | **Cabeçalhos de segurança** | CSP rígido, bloqueio de iframes, HSTS, sem cache de dados, sem indexação em buscadores. |
+
+### Passar do Cloudflare Access para o login próprio (uma vez)
+
+1. Com o Access ainda ligado, abra o sistema: ele pede para **criar a sua senha** (o Access confirma que é você).
+   Se o banco estiver vazio, aparece **Primeiro acesso**, que só aceita o e-mail de `ADMIN_EMAIL`.
+2. No Cloudflare, em **Workers & Pages → erp-esquadrias → Access**, **desative o Access**.
+3. Pronto: qualquer pessoa cadastrada em **Configurações → Usuários** entra com e-mail e senha.
+
+> As senhas usam 60.000 iterações de PBKDF2 para caber no limite de processamento do plano gratuito do Workers.
+> No plano pago, aumente `ITERACOES_PADRAO` em `src/worker/lib/senha.ts`: cada senha é regravada no próximo login.
 
 ---
 
@@ -52,9 +62,9 @@ Em **Workers & Pages → erp-esquadrias → Settings → Build**, configure:
 
 O `deploy:cloudflare` aplica as migrações do banco antes de publicar. Se o deploy falhar por falta de permissão no D1, edite o **build token** e inclua a permissão **D1: Edit**.
 
-### 3. Configurar o Cloudflare Access
+### 3. (Opcional) Cloudflare Access
 
-Enquanto o Access não estiver configurado, o sistema **recusa todo acesso**. Isso é proposital.
+O sistema tem login próprio. O Access só é usado, se estiver ligado, para o administrador atual criar a senha (veja acima).
 
 No painel do Cloudflare, abra **Zero Trust**. Na primeira vez ele pede um nome de equipe: escolha, por exemplo, `projetol`.
 
@@ -75,7 +85,7 @@ Em `wrangler.jsonc`, dentro de `vars`:
 "ADMIN_EMAIL": "seu-email@suaempresa.com.br"
 ```
 
-Depois do push, acesse o endereço. Você faz o login pelo Access e, **no primeiro acesso, vira administrador automaticamente**. Isso só acontece enquanto não há nenhum usuário cadastrado.
+Sem nenhum usuário no banco, a tela de **Primeiro acesso** cria o administrador com o e-mail de `ADMIN_EMAIL`.
 
 ### Publicar manualmente (opcional)
 
@@ -87,12 +97,20 @@ npm run deploy
 
 ---
 
-## Adicionar outra pessoa no futuro
+## Adicionar outra pessoa
 
-1. Em **Usuários**, no ERP, cadastre o e-mail e escolha o perfil.
-2. No Zero Trust, inclua o mesmo e-mail na política da aplicação.
+Em **Configurações → Usuários → Novo usuário**: informe nome, e-mail e perfil. O sistema mostra uma senha provisória para você repassar; no primeiro acesso a pessoa cria a própria senha.
+Esqueceu a senha? Clique em **Nova senha** ao lado do usuário. Para tirar o acesso, **Desativar** (as sessões abertas caem na hora).
 
-Para tirar o acesso, desative a pessoa no ERP e remova o e-mail do Access.
+## Atalhos
+
+| Atalho | O que faz |
+|---|---|
+| `Ctrl K` (ou `⌘ K`) | Pesquisa global: clientes, orçamentos, pedidos, materiais, lançamentos e comandos |
+| `/` | Busca da lista da página |
+| `?` | Lista de atalhos |
+| `G` depois `I/O/P/C/T/M/F/R/A/D/S` | Ir para Início, Orçamentos, Produção, Clientes, Tipologias, Materiais, Financeiro, A receber, A pagar, DRE, Configurações |
+| `N` depois `O/C/D` | Novo orçamento, novo cliente, nova despesa |
 
 ---
 
@@ -104,7 +122,7 @@ npm run db:migrar:local
 npm run dev                      # http://localhost:8787
 ```
 
-Localmente, o login do Access é simulado com o `DEV_EMAIL`. Esse atalho só funciona em `localhost`, com `AMBIENTE=desenvolvimento`. Em produção ele é ignorado.
+Localmente, com o banco vazio, a tela de **Primeiro acesso** cria o administrador com o e-mail de `ADMIN_EMAIL` do `.dev.vars`.
 
 Para editar telas com recarga automática, rode `npm run dev` num terminal e `npm run dev:front` em outro (http://localhost:5173).
 

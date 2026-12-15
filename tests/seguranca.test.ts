@@ -1,47 +1,43 @@
 import { describe, expect, it } from 'vitest';
-import { ehDesenvolvimentoLocal, emailAutenticado, origemValida, ErroAcesso } from '../src/worker/autenticacao';
+import { emailDoAccess, origemValida } from '../src/worker/autenticacao';
+import { gerarHash, senhaProvisoria, validarForcaSenha, verificarSenha } from '../src/worker/lib/senha';
 import { pode } from '../src/worker/permissoes';
 import type { Env } from '../src/worker/tipos';
 
-const envProducao = {
-  AMBIENTE: 'producao',
-  ACCESS_TEAM_DOMAIN: 'https://exemplo.cloudflareaccess.com',
-  ACCESS_AUD: 'aud-teste',
-  ADMIN_EMAIL: 'dono@exemplo.com',
-} as Env;
-
-describe('atalho de desenvolvimento', () => {
-  it('só vale em localhost com AMBIENTE=desenvolvimento', () => {
-    const dev = { AMBIENTE: 'desenvolvimento', DEV_EMAIL: 'a@b.com' };
-    expect(ehDesenvolvimentoLocal(dev, new URL('http://localhost:8787/api/eu'))).toBe(true);
-    expect(ehDesenvolvimentoLocal(dev, new URL('https://erp.empresa.com.br/api/eu'))).toBe(false);
-    expect(ehDesenvolvimentoLocal({ ...dev, AMBIENTE: 'producao' }, new URL('http://localhost/api'))).toBe(false);
-    expect(ehDesenvolvimentoLocal({ AMBIENTE: 'desenvolvimento' }, new URL('http://localhost/api'))).toBe(false);
+describe('senhas', () => {
+  it('gera hash com sal e confere só a senha certa', async () => {
+    const h1 = await gerarHash('Janela2026', 1000);
+    const h2 = await gerarHash('Janela2026', 1000);
+    expect(h1).not.toBe(h2); // sal diferente
+    expect(h1.startsWith('pbkdf2_sha256$1000$')).toBe(true);
+    expect((await verificarSenha('Janela2026', h1)).ok).toBe(true);
+    expect((await verificarSenha('janela2026', h1)).ok).toBe(false);
+    expect((await verificarSenha('qualquer', null)).ok).toBe(false);
+  });
+  it('exige senha minimamente forte', () => {
+    expect(validarForcaSenha('curta1')).toMatch(/8 caracteres/);
+    expect(validarForcaSenha('somenteletras')).toMatch(/letras e números/);
+    expect(validarForcaSenha('12345678')).not.toBeNull();
+    expect(validarForcaSenha('Esquadria2026')).toBeNull();
+  });
+  it('senha provisória é forte e sem caracteres ambíguos', () => {
+    for (let i = 0; i < 50; i++) {
+      const s = senhaProvisoria();
+      expect(s).toHaveLength(10);
+      expect(validarForcaSenha(s)).toBeNull();
+      expect(s).not.toMatch(/[0O1lI]/);
+    }
   });
 });
 
-describe('autenticação em produção', () => {
-  it('recusa requisição sem token do Cloudflare Access', async () => {
-    const req = new Request('https://erp.empresa.com.br/api/eu');
-    await expect(emailAutenticado(envProducao, req)).rejects.toMatchObject({ status: 401 });
+describe('Cloudflare Access (opcional)', () => {
+  const env = { ACCESS_TEAM_DOMAIN: 'https://exemplo.cloudflareaccess.com', ACCESS_AUD: 'aud' } as Env;
+  it('sem token, não identifica ninguém', async () => {
+    expect(await emailDoAccess(env, new Request('https://erp.com/api/auth/estado'))).toBeNull();
   });
-
-  it('recusa token falso', async () => {
-    const req = new Request('https://erp.empresa.com.br/api/eu', {
-      headers: { 'Cf-Access-Jwt-Assertion': 'eyJhbGciOiJub25lIn0.eyJlbWFpbCI6InhAeC5jb20ifQ.' },
-    });
-    await expect(emailAutenticado(envProducao, req)).rejects.toBeInstanceOf(ErroAcesso);
-  });
-
-  it('falha fechada quando o Access não está configurado', async () => {
-    const req = new Request('https://erp.empresa.com.br/api/eu');
-    await expect(emailAutenticado({ ...envProducao, ACCESS_AUD: '' }, req)).rejects.toMatchObject({ status: 500 });
-  });
-
-  it('ignora DEV_EMAIL fora do localhost', async () => {
-    const env = { ...envProducao, AMBIENTE: 'desenvolvimento', DEV_EMAIL: 'invasor@x.com' };
-    const req = new Request('https://erp.empresa.com.br/api/eu');
-    await expect(emailAutenticado(env, req)).rejects.toMatchObject({ status: 401 });
+  it('token falso é recusado', async () => {
+    const req = new Request('https://erp.com/api/auth/estado', { headers: { 'Cf-Access-Jwt-Assertion': 'eyJhbGciOiJub25lIn0.eyJlbWFpbCI6InhAeC5jb20ifQ.' } });
+    expect(await emailDoAccess(env, req)).toBeNull();
   });
 });
 

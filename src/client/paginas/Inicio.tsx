@@ -1,13 +1,13 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowDownLeft, ArrowUpRight, CalendarClock, Columns3, FileText, Plus, Receipt, TriangleExclamationPoint, Users, Wallet } from 'lucide-react';
+import { api } from '../api';
 import { useEu } from '../App';
+import { dinheiro } from '../formato';
+import { dataBR, ROTULO_ETAPA } from '../componentes/Modal';
 
-const ETAPAS = [
-  { n: 1, nome: 'Estrutura e segurança', desc: 'Login protegido, perfis de acesso e auditoria', feito: true },
-  { n: 2, nome: 'Cadastros', desc: 'Clientes, fornecedores, materiais e tipologias', feito: true },
-  { n: 3, nome: 'Orçamentos e pedidos', desc: 'Proposta, aprovação, parcelas e andamento', feito: true },
-  { n: 4, nome: 'Financeiro', desc: 'Pagar e receber, fluxo de caixa, conciliação', feito: true },
-  { n: 5, nome: 'Custo por pedido', desc: 'Orçado × realizado e margem real', feito: true },
-  { n: 6, nome: 'DRE', desc: 'Resultado gerencial e por pedido', feito: true },
-];
+interface Pedido { id: number; numero: string; status: string; cliente_nome: string; obra_nome: string | null; previsao_entrega: string | null; valor_total_centavos: number }
+interface Orc { id: number; numero: string; status: string; cliente_nome: string; validade: string | null; total_centavos: number }
 
 function saudacao() {
   const h = new Date().getHours();
@@ -16,43 +16,124 @@ function saudacao() {
 
 export function Inicio() {
   const eu = useEu();
-  const feitas = ETAPAS.filter((e) => e.feito).length;
-  const hoje = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const p = eu.permissoes;
+  const [pedidos, setPedidos] = useState<Pedido[] | null>(null);
+  const [orcs, setOrcs] = useState<Orc[] | null>(null);
+  const [fin, setFin] = useState<any>(null);
+  const hoje = new Date().toLocaleDateString('en-CA');
+
+  useEffect(() => {
+    if (p.pedidos) {
+      api.get<Pedido[]>('/pedidos?status=abertos').then(setPedidos).catch(() => setPedidos([]));
+      api.get<Orc[]>('/orcamentos?status=enviado').then(setOrcs).catch(() => setOrcs([]));
+    }
+    if (p.financeiro) api.get('/financeiro/resumo').then(setFin).catch(() => {});
+  }, [p.pedidos, p.financeiro]);
+
+  const atrasados = pedidos?.filter((x) => x.previsao_entrega && x.previsao_entrega < hoje) ?? [];
+  const proximas = [...(pedidos ?? [])].filter((x) => x.previsao_entrega).sort((a, b) => a.previsao_entrega!.localeCompare(b.previsao_entrega!)).slice(0, 6);
+  const saldo = fin?.contas?.reduce((s: number, c: any) => s + c.saldo_centavos, 0) ?? 0;
+  const mac = /Mac/.test(navigator.platform);
+
+  const acoes = [
+    p.pedidos === 'escrita' && { to: '/orcamentos?novo=1', icone: FileText, rotulo: 'Novo orçamento', atalho: ['N', 'O'] },
+    p.cadastros === 'escrita' && { to: '/cadastros/clientes?novo=1', icone: Users, rotulo: 'Novo cliente', atalho: ['N', 'C'] },
+    p.financeiro === 'escrita' && { to: '/financeiro/pagar?novo=1', icone: Receipt, rotulo: 'Lançar despesa', atalho: ['N', 'D'] },
+    p.pedidos && { to: '/pedidos', icone: Columns3, rotulo: 'Ver produção', atalho: ['G', 'P'] },
+  ].filter(Boolean) as { to: string; icone: typeof Plus; rotulo: string; atalho: string[] }[];
+
   return (
     <>
-      <section className="faixa-boas-vindas">
-        <div>
-          <p className="sobretitulo">{hoje.charAt(0).toUpperCase() + hoje.slice(1)}</p>
-          <h1>
-            {saudacao()}, {eu.usuario.nome}
-          </h1>
-          <p>
-            Conectado como {eu.usuario.email} · {eu.perfilRotulo}
-          </p>
-        </div>
-        <img src="/marca/icone-projetol-branco.svg" alt="" aria-hidden="true" className="faixa-icone" />
-      </section>
-
-      <div className="cabecalho-secao">
-        <h2>Construção do ERP</h2>
-        <span className="progresso-texto">
-          {feitas} de {ETAPAS.length} etapas
-        </span>
-      </div>
-      <div className="barra-progresso" aria-hidden="true">
-        <div style={{ width: `${(feitas / ETAPAS.length) * 100}%` }} />
+      <div className="saudacao">
+        <h1>{saudacao()}, {eu.usuario.nome.split(' ')[0]}</h1>
+        <p>
+          {new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })} · Dica: <kbd>{mac ? '⌘' : 'Ctrl'}</kbd> <kbd>K</kbd> pesquisa qualquer coisa e <kbd>?</kbd> mostra os atalhos.
+        </p>
       </div>
 
-      <div className="grade-etapas">
-        {ETAPAS.map((e) => (
-          <div key={e.n} className={`cartao etapa ${e.feito ? 'feito' : ''}`}>
-            <span className="num">{e.feito ? '✓' : e.n}</span>
-            <div>
-              <strong>{e.nome}</strong>
-              <p>{e.desc}</p>
-            </div>
-          </div>
+      <div className="acoes-rapidas">
+        {acoes.map((a) => (
+          <Link key={a.to} to={a.to} className="acao-rapida">
+            <span className="ic"><a.icone size={16} /></span>
+            {a.rotulo}
+            <span style={{ marginLeft: 'auto' }}>{a.atalho.map((k) => <kbd key={k}>{k}</kbd>)}</span>
+          </Link>
         ))}
+      </div>
+
+      <div className="grade-kpi">
+        {p.pedidos && (
+          <Link to="/pedidos" className="cartao kpi">
+            <span><Columns3 size={15} /> Pedidos em andamento</span>
+            <strong>{pedidos?.length ?? '—'}</strong>
+            <small className={atrasados.length ? 'texto-erro' : ''}>{atrasados.length ? `${atrasados.length} com entrega atrasada` : 'Nenhum atrasado'}</small>
+          </Link>
+        )}
+        {p.pedidos && (
+          <Link to="/orcamentos" className="cartao kpi">
+            <span><FileText size={15} /> Orçamentos aguardando resposta</span>
+            <strong>{orcs?.length ?? '—'}</strong>
+            <small>{dinheiro(orcs?.reduce((s, o) => s + o.total_centavos, 0) ?? 0)} em negociação</small>
+          </Link>
+        )}
+        {p.financeiro && fin && (
+          <Link to="/financeiro" className="cartao kpi destaque">
+            <span><Wallet size={15} /> Saldo em contas</span>
+            <strong>{dinheiro(saldo)}</strong>
+            <small>A receber hoje {dinheiro(fin.receber?.hoje ?? 0)} · a pagar hoje {dinheiro(fin.pagar?.hoje ?? 0)}</small>
+          </Link>
+        )}
+      </div>
+
+      <div className="duas-colunas-iguais">
+        {p.pedidos && (
+          <section className="cartao">
+            <div className="cartao-titulo">
+              <h2 className="icone-texto"><CalendarClock size={17} /> Próximas entregas</h2>
+              <Link to="/pedidos" className="suave pequeno">Ver produção →</Link>
+            </div>
+            {proximas.length === 0 ? (
+              <p className="vazio">Nenhuma entrega prevista.</p>
+            ) : (
+              <ul className="lista-simples">
+                {proximas.map((x) => (
+                  <li key={x.id}>
+                    <Link to={`/pedidos/${x.id}`}>
+                      <strong>{x.cliente_nome}</strong>
+                      <small className="linha2">Pedido {x.numero}{x.obra_nome && ` · ${x.obra_nome}`} · {ROTULO_ETAPA[x.status]}</small>
+                    </Link>
+                    <span className={x.previsao_entrega! < hoje ? 'texto-erro' : ''} style={{ whiteSpace: 'nowrap' }}>
+                      {x.previsao_entrega! < hoje && <TriangleExclamationPoint size={13} style={{ verticalAlign: -2 }} />} {dataBR(x.previsao_entrega)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+        {p.financeiro && fin && (
+          <section className="cartao">
+            <div className="cartao-titulo"><h2>Contas</h2><Link to="/financeiro" className="suave pequeno">Visão geral →</Link></div>
+            <ul className="lista-simples">
+              <li>
+                <Link to="/financeiro/receber"><strong className="icone-texto"><ArrowDownLeft size={15} /> A receber vencido</strong></Link>
+                <span className={fin.receber?.vencido ? 'texto-erro' : ''}>{dinheiro(fin.receber?.vencido ?? 0)}</span>
+              </li>
+              <li>
+                <Link to="/financeiro/receber"><strong className="icone-texto"><ArrowDownLeft size={15} /> A receber em 7 dias</strong></Link>
+                <span>{dinheiro((fin.receber?.hoje ?? 0) + (fin.receber?.prox7 ?? 0))}</span>
+              </li>
+              <li>
+                <Link to="/financeiro/pagar"><strong className="icone-texto"><ArrowUpRight size={15} /> A pagar vencido</strong></Link>
+                <span className={fin.pagar?.vencido ? 'texto-erro' : ''}>{dinheiro(fin.pagar?.vencido ?? 0)}</span>
+              </li>
+              <li>
+                <Link to="/financeiro/pagar"><strong className="icone-texto"><ArrowUpRight size={15} /> A pagar em 7 dias</strong></Link>
+                <span>{dinheiro((fin.pagar?.hoje ?? 0) + (fin.pagar?.prox7 ?? 0))}</span>
+              </li>
+            </ul>
+          </section>
+        )}
       </div>
     </>
   );

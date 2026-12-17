@@ -712,3 +712,87 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 .lista-exclusao { margin: 0.6rem 0; padding-left: 1.1rem; font-size: 0.9rem; color: var(--texto-2); line-height: 1.6; }
 .aviso.alerta { display: grid; }
+
+/* Página pública da proposta (cliente) */
+.publica { min-height: 100vh; background: #eeeeef; padding-bottom: 2rem; }
+.publica-barra { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 1rem; justify-content: space-between; padding: 0.7rem 1.2rem; background: #18181b; color: #fff; flex-wrap: wrap; }
+.publica-barra > div:first-child { display: grid; }
+.publica-barra > div:first-child span { font-size: 0.85rem; color: #d4d4d8; }
+.publica-acoes { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.publica-barra button { display: inline-flex; align-items: center; gap: 0.4rem; }
+.publica-barra button.secundario { background: transparent; color: #fff; border-color: #52525b; }
+button.aprovar { background: #16a34a; border-color: #16a34a; color: #fff; font-weight: 650; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; }
+button.aprovar:hover:not(:disabled) { background: #15803d; }
+.publica-status { display: flex; align-items: center; gap: 0.5rem; font-weight: 550; flex: 1; }
+.publica-status.ok { color: #86efac; }
+.publica-status.alerta { color: #fcd34d; }
+.publica-barra .icone-imprimir { margin-left: auto; }
+.publica-doc { padding: 1.2rem; }
+.publica-doc .proposta { box-shadow: none; border-radius: 10px; }
+.publica-aviso { max-width: 440px; margin: 4rem auto; text-align: center; }
+.publica-logo { height: 42px; margin-bottom: 1rem; }
+.publica-modal { width: min(460px, calc(100vw - 1.5rem)); }
+.publica-modal header { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.2rem 0; }
+.publica-modal header h2 { margin: 0; font-size: 1.15rem; }
+.publica-form { display: grid; gap: 0.85rem; padding: 1rem 1.2rem 1.3rem; }
+.publica-form label { display: grid; gap: 0.3rem; font-size: 0.88rem; font-weight: 550; }
+.publica-form label.check-inline { display: flex; gap: 0.5rem; align-items: flex-start; font-weight: 500; }
+.publica-resumo { display: grid; background: var(--fundo); border: 1px solid var(--borda); border-radius: var(--raio-p); padding: 0.8rem 1rem; }
+.publica-resumo span { font-size: 0.82rem; color: var(--suave); }
+.publica-resumo strong { font-size: 1.5rem; }
+.publica-resumo small { color: var(--texto-2); }
+@media (max-width: 640px) {
+  .publica-barra { padding: 0.6rem 0.75rem; }
+  .publica-acoes { width: 100%; }
+  .publica-acoes button { flex: 1; justify-content: center; }
+  .publica-doc { padding: 0.5rem; }
+  .publica-doc .proposta { padding: 1rem; font-size: 9.5pt; }
+  .publica-doc .proposta-topo { flex-direction: column; gap: 0.75rem; }
+  .publica-doc .proposta-itens { display: block; overflow-x: auto; }
+  input, select, textarea { font-size: 16px; }
+}
+@media print { .publica { background: #fff; } .publica-doc { padding: 0; } }
+button.whatsapp, a.botao.whatsapp { background: #16a34a; border-color: #16a34a; color: #fff; display: inline-flex; align-items: center; gap: 0.4rem; }
+button.whatsapp:hover, a.botao.whatsapp:hover { background: #15803d; }
+.campo-porcento { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--suave); }
+.campo-porcento input { width: 64px; text-align: right; }
+.link-titulo { display: inline-flex; align-items: center; gap: 0.4rem; background: none; border: none; padding: 0; color: inherit; cursor: pointer; }
+.link-titulo h2 { margin: 0; }
+
+/* Conciliação bancária */
+.lista-extrato { display: grid; gap: 0.6rem; }
+.linha-extrato { margin: 0; padding: 0.8rem 1rem; border-left: 4px solid var(--borda); display: grid; gap: 0.6rem; }
+.linha-extrato.entrada { border-left-color: #16a34a; }
+.linha-extrato.saida { border-left-color: #dc2626; }
+.le-topo { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; }
+.le-topo > div { display: flex; flex-wrap: wrap; gap: 0.2rem 0.6rem; align-items: baseline; min-width: 0; }
+.le-data { font-size: 0.8rem; color: var(--suave); font-variant-numeric: tabular-nums; }
+.le-valor { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.le-acoes, .le-criar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.le-acoes button, .le-criar button { display: inline-flex; align-items: center; gap: 0.3rem; }
+.le-sugestao { flex: 1 1 260px; display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; font-size: 0.88rem; background: var(--fundo); border: 1px dashed var(--borda); border-radius: var(--raio-p); padding: 0.35rem 0.6rem; }
+.le-sugestao select { max-width: 100%; }
+.le-criar input { flex: 2 1 200px; }
+.le-criar select { flex: 1 1 180px; }
+
+/* Vendas e metas */
+.progresso-meta { height: 8px; border-radius: 99px; background: #3f3f46; overflow: hidden; margin: 0.35rem 0 0.15rem; }
+.progresso-meta i { display: block; height: 100%; background: #f4f4f5; border-radius: 99px; }
+.progresso-meta i.batida { background: #4ade80; }
+.grafico-vendas .barra-venda { fill: #a1a1aa; }
+.grafico-vendas .barra-venda.batida { fill: #22a05a; }
+.grafico-vendas .mes.ativo .barra-venda { fill: var(--primaria); }
+.grafico-vendas .mes.ativo .barra-venda.batida { fill: #15803d; }
+.grafico-vendas .linha-meta { stroke: #c2410c; stroke-width: 2.5; stroke-dasharray: 5 3; }
+.grafico-vendas .leg { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.grafico-vendas .leg.venda { background: #a1a1aa; }
+.grafico-vendas .leg.batida { background: #22a05a; }
+.grafico-vendas .leg.meta { background: none; border-top: 2.5px dashed #c2410c; height: 0; border-radius: 0; vertical-align: 3px; }
+.ranking h2 { margin-top: 0; }
+.ranking ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; }
+.ranking-linha { display: flex; justify-content: space-between; gap: 0.8rem; align-items: baseline; }
+.ranking-linha .nome { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ranking-barra { height: 6px; background: var(--fundo); border-radius: 99px; margin: 0.25rem 0 0.15rem; overflow: hidden; }
+.ranking-barra i { display: block; height: 100%; background: var(--primaria); border-radius: 99px; }
+.grade-metas { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.6rem; }
+@media (max-width: 640px) { .publica-barra { position: sticky; padding-right: 3.2rem; } .publica-barra .icone-imprimir { position: absolute; top: 0.55rem; right: 0.6rem; margin: 0; } }

@@ -25,6 +25,9 @@ type Orcamento = Record<string, any> & {
   frete_centavos: number;
   instalacao_centavos: number;
   cor_id: number | null;
+  validade: string | null;
+  cliente_nome: string;
+  [k: string]: any;
 };
 type ItemOrc = Record<string, any> & {
   id: number;
@@ -64,6 +67,7 @@ const esquemaCabecalho = z
     prazo_entrega_id: idOpc,
     observacoes: txt(2000),
     observacoes_internas: txt(2000),
+    vendedor_id: z.number().int().positive().optional(),
   })
   .strict();
 
@@ -252,6 +256,14 @@ export const rotasOrcamentos = new Hono<AppEnv>()
     return c.json(novo, 201);
   })
 
+  /** Usuários que podem ser escolhidos como vendedor (com o % de comissão de cada um). */
+  .get('/vendedores', async (c) => {
+    const { results } = await c.env.DB.prepare(
+      "SELECT id, nome, comissao_percentual FROM usuarios WHERE ativo = 1 AND perfil IN ('admin', 'comercial') ORDER BY nome",
+    ).all();
+    return c.json(results);
+  })
+
   .get('/:id{[0-9]+}', async (c) => c.json(await carregarOrcamento(c.env.DB, Number(c.req.param('id')))))
 
   .put('/:id{[0-9]+}', async (c) => {
@@ -261,6 +273,8 @@ export const rotasOrcamentos = new Hono<AppEnv>()
     if (!antes) throw new ErroNegocio(404, 'Orçamento não encontrado.');
     exigirEditavel(antes);
     const entrada = esquemaCabecalho.parse(await c.req.json());
+    if (entrada.vendedor_id && !(await db.prepare('SELECT id FROM usuarios WHERE id = ? AND ativo = 1').bind(entrada.vendedor_id).first()))
+      throw new ErroNegocio(400, 'Vendedor não encontrado.');
     const d = { ...entrada, ...(await textosCondicao(db, entrada.condicao_pagamento_id, entrada.prazo_entrega_id)) };
     const cols = Object.keys(d) as (keyof typeof d)[];
     const ops = [
@@ -388,6 +402,7 @@ export const rotasOrcamentos = new Hono<AppEnv>()
       }),
       ...(pedido?.ops ?? []),
       db.prepare('UPDATE orcamentos SET origem_id = NULL WHERE origem_id = ?').bind(id),
+      db.prepare('DELETE FROM propostas_links WHERE orcamento_id = ?').bind(id),
       db.prepare('DELETE FROM orcamento_itens WHERE orcamento_id = ?').bind(id),
       db.prepare('DELETE FROM orcamentos WHERE id = ?').bind(id),
     ]);
@@ -465,64 +480,118 @@ export const rotasOrcamentos = new Hono<AppEnv>()
 
   /** Aprova o orçamento e gera o pedido com as parcelas de recebimento. */
   .post('/:id{[0-9]+}/aprovar', async (c) => {
+    const d = esquemaAprovacao.parse(await c.req.json());
+    const u = c.get('usuario');
+    const pid = await aprovarOrcamento(c.env.DB, Number(c.req.param('id')), d, { id: u.id, nome: u.nome, email: u.email }, c.req.raw);
+    return c.json({ pedido_id: pid }, 201);
+  })
+
+  /** Cria (ou renova) o link da proposta para o cliente aprovar online. O token só aparece aqui. */
+  .post('/:id{[0-9]+}/link', async (c) => {
     const id = Number(c.req.param('id'));
     const db = c.env.DB;
-    const d = z
-      .object({
-        previsao_entrega: dataISO,
-        parcelas: z
-          .array(
-            z.object({
-              descricao: z.string().trim().min(1).max(100),
-              valor_centavos: z.number().int().positive(),
-              vencimento: dataISO,
-              gatilho: z.enum(['data', 'aprovacao', 'entrega', 'instalacao', 'conclusao']),
-            }),
-          )
-          .min(1, 'Informe ao menos uma parcela')
-          .max(60),
-      })
-      .parse(await c.req.json());
     const orc = await carregarOrcamento(db, id);
-    if (!['rascunho', 'enviado'].includes(orc.status)) throw new ErroNegocio(400, 'Só orçamentos em rascunho ou enviados podem ser aprovados.');
+    if (!['rascunho', 'enviado'].includes(orc.status)) throw new ErroNegocio(400, 'Só orçamentos em rascunho ou enviados podem ser enviados ao cliente.');
     if (!orc.itens.length) throw new ErroNegocio(400, 'O orçamento não tem itens.');
-    const jaAprovado = await db.prepare("SELECT id FROM orcamentos WHERE ano = ? AND seq = ? AND status = 'aprovado'").bind(orc.ano, orc.seq).first();
-    if (jaAprovado) throw new ErroNegocio(400, 'Outra revisão deste orçamento já foi aprovada.');
-    const soma = d.parcelas.reduce((s, p) => s + p.valor_centavos, 0);
-    if (soma !== orc.totais.total_centavos)
-      throw new ErroNegocio(400, `A soma das parcelas (${(soma / 100).toFixed(2)}) é diferente do total do orçamento (${(orc.totais.total_centavos / 100).toFixed(2)}).`);
-    for (const p of d.parcelas) if (p.gatilho === 'data' && !p.vencimento) throw new ErroNegocio(400, `Informe o vencimento da parcela "${p.descricao}".`);
-
-    const ano = Number(hojeBR().slice(0, 4));
+    const token = gerarToken();
+    const expira = orc.validade && orc.validade >= hojeBR() ? orc.validade : somarDias(hojeBR(), 15);
     const u = c.get('usuario');
-    const pedido = await db
-      .prepare(
-        `INSERT INTO pedidos (ano, seq, orcamento_id, cliente_id, obra_nome, obra_endereco, previsao_entrega, valor_total_centavos, custo_orcado_centavos)
-         VALUES (?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM pedidos WHERE ano = ?), ?, ?, ?, ?, ?, ?, ?) RETURNING id, seq, ano`,
-      )
-      .bind(ano, ano, id, orc.cliente_id, orc.obra_nome, orc.obra_endereco, d.previsao_entrega, orc.totais.total_centavos, orc.totais.custo_centavos)
-      .first<{ id: number; seq: number; ano: number }>();
-    const pid = pedido!.id;
-    const hoje = hojeBR();
     await db.batch([
-      db.prepare(`UPDATE orcamentos SET status = 'aprovado', atualizado_em = ${AGORA} WHERE id = ?`).bind(id),
-      // Outras revisões abertas do mesmo orçamento são canceladas.
-      db
-        .prepare(`UPDATE orcamentos SET status = 'cancelado', atualizado_em = ${AGORA} WHERE ano = ? AND seq = ? AND id <> ? AND status IN ('rascunho', 'enviado')`)
-        .bind(orc.ano, orc.seq, id),
-      ...d.parcelas.map((p, i) =>
-        db
-          .prepare('INSERT INTO pedido_parcelas (pedido_id, ordem, descricao, valor_centavos, vencimento, gatilho) VALUES (?, ?, ?, ?, ?, ?)')
-          .bind(pid, i, p.descricao, p.valor_centavos, p.vencimento ?? (p.gatilho === 'aprovacao' ? hoje : null), p.gatilho),
-      ),
-      receberDasParcelas(db, pid),
-      db
-        .prepare('INSERT INTO pedido_historico (pedido_id, status, anotacao, usuario_id, usuario_nome) VALUES (?, ?, ?, ?, ?)')
-        .bind(pid, 'medicao', `Pedido gerado a partir do orçamento ${orc.numero}. Parcelas lançadas em contas a receber.`, u.id, u.nome),
-      auditar(c, 'aprovar', id, { status: orc.status }, { status: 'aprovado', pedido_id: pid, parcelas: d.parcelas }),
+      db.prepare('UPDATE propostas_links SET revogado = 1 WHERE orcamento_id = ? AND revogado = 0 AND resposta IS NULL').bind(id),
+      db.prepare('INSERT INTO propostas_links (orcamento_id, token_hash, expira_em, criado_por) VALUES (?, ?, ?, ?)').bind(id, await hashToken(token), expira, u.id),
+      ...(orc.status === 'rascunho' ? [db.prepare(`UPDATE orcamentos SET status = 'enviado', atualizado_em = ${AGORA} WHERE id = ?`).bind(id)] : []),
+      auditar(c, 'gerar_link', id, undefined, { expira_em: expira }),
     ]);
-    return c.json({ pedido_id: pid }, 201);
+    return c.json({ token, expira_em: expira }, 201);
+  })
+
+  /** Situação do link enviado ao cliente (visualizações e resposta). */
+  .get('/:id{[0-9]+}/link', async (c) => {
+    const l = await c.env.DB.prepare(
+      `SELECT id, expira_em, revogado, visualizacoes, visualizado_em, resposta, resposta_nome, resposta_mensagem, respondido_em, criado_em
+       FROM propostas_links WHERE orcamento_id = ? ORDER BY id DESC LIMIT 1`,
+    )
+      .bind(Number(c.req.param('id')))
+      .first();
+    return c.json(l ?? null);
   });
+
+export const esquemaAprovacao = z.object({
+  previsao_entrega: dataISO,
+  parcelas: z
+    .array(
+      z.object({
+        descricao: z.string().trim().min(1).max(100),
+        valor_centavos: z.number().int().positive(),
+        vencimento: dataISO,
+        gatilho: z.enum(['data', 'aprovacao', 'entrega', 'instalacao', 'conclusao']),
+      }),
+    )
+    .min(1, 'Informe ao menos uma parcela')
+    .max(60),
+});
+
+interface Quem { id: number | null; nome: string; email: string }
+
+/** Aprova e gera o pedido, as parcelas e as contas a receber. Usado pelo sistema e pelo link do cliente. */
+export async function aprovarOrcamento(db: D1Database, id: number, d: z.infer<typeof esquemaAprovacao>, quem: Quem, req: Request, extras: D1PreparedStatement[] = [], nota?: string) {
+  const orc = await carregarOrcamento(db, id);
+  if (!['rascunho', 'enviado'].includes(orc.status)) throw new ErroNegocio(400, 'Só orçamentos em rascunho ou enviados podem ser aprovados.');
+  if (!orc.itens.length) throw new ErroNegocio(400, 'O orçamento não tem itens.');
+  const jaAprovado = await db.prepare("SELECT id FROM orcamentos WHERE ano = ? AND seq = ? AND status = 'aprovado'").bind(orc.ano, orc.seq).first();
+  if (jaAprovado) throw new ErroNegocio(400, 'Outra revisão deste orçamento já foi aprovada.');
+  const soma = d.parcelas.reduce((s, p) => s + p.valor_centavos, 0);
+  if (soma !== orc.totais.total_centavos)
+    throw new ErroNegocio(400, `A soma das parcelas (${(soma / 100).toFixed(2)}) é diferente do total do orçamento (${(orc.totais.total_centavos / 100).toFixed(2)}).`);
+  for (const p of d.parcelas) if (p.gatilho === 'data' && !p.vencimento) throw new ErroNegocio(400, `Informe o vencimento da parcela "${p.descricao}".`);
+
+  const ano = Number(hojeBR().slice(0, 4));
+  const pedido = await db
+    .prepare(
+      `INSERT INTO pedidos (ano, seq, orcamento_id, cliente_id, obra_nome, obra_endereco, previsao_entrega, valor_total_centavos, custo_orcado_centavos)
+       VALUES (?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM pedidos WHERE ano = ?), ?, ?, ?, ?, ?, ?, ?) RETURNING id, seq, ano`,
+    )
+    .bind(ano, ano, id, orc.cliente_id, orc.obra_nome, orc.obra_endereco, d.previsao_entrega, orc.totais.total_centavos, orc.totais.custo_centavos)
+    .first<{ id: number; seq: number; ano: number }>();
+  const pid = pedido!.id;
+  const hoje = hojeBR();
+  await db.batch([
+    // Congela o percentual de comissão do vendedor no momento da venda.
+    db
+      .prepare(
+        `UPDATE orcamentos SET status = 'aprovado', atualizado_em = ${AGORA},
+           comissao_percentual = COALESCE(comissao_percentual, (SELECT comissao_percentual FROM usuarios WHERE id = orcamentos.vendedor_id), 0)
+         WHERE id = ?`,
+      )
+      .bind(id),
+    // Outras revisões abertas do mesmo orçamento são canceladas.
+    db
+      .prepare(`UPDATE orcamentos SET status = 'cancelado', atualizado_em = ${AGORA} WHERE ano = ? AND seq = ? AND id <> ? AND status IN ('rascunho', 'enviado')`)
+      .bind(orc.ano, orc.seq, id),
+    ...d.parcelas.map((p, i) =>
+      db
+        .prepare('INSERT INTO pedido_parcelas (pedido_id, ordem, descricao, valor_centavos, vencimento, gatilho) VALUES (?, ?, ?, ?, ?, ?)')
+        .bind(pid, i, p.descricao, p.valor_centavos, p.vencimento ?? (p.gatilho === 'aprovacao' ? hoje : null), p.gatilho),
+    ),
+    receberDasParcelas(db, pid),
+    db
+      .prepare('INSERT INTO pedido_historico (pedido_id, status, anotacao, usuario_id, usuario_nome) VALUES (?, ?, ?, ?, ?)')
+      .bind(pid, 'medicao', nota ?? `Pedido gerado a partir do orçamento ${orc.numero}. Parcelas lançadas em contas a receber.`, quem.id, quem.nome),
+    registrarAuditoria(db, quem as any, req, { acao: 'aprovar', entidade: 'orcamentos', entidadeId: id, antes: { status: orc.status }, depois: { status: 'aprovado', pedido_id: pid, parcelas: d.parcelas } }),
+    ...extras,
+  ]);
+  return pid;
+}
+
+/** Token aleatório de 32 bytes (base64url) para o link público. */
+export function gerarToken() {
+  const b = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+export async function hashToken(token: string) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)));
+  return [...h].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
 
 async function resumoExclusaoOrcamento(db: D1Database, id: number) {
   const o = await db

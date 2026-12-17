@@ -46,6 +46,7 @@ export interface Usuario {
   tem_senha: number;
   ultimo_acesso: string | null;
   criado_em: string;
+  comissao_percentual?: number;
 }
 
 export interface RegistroAuditoria {

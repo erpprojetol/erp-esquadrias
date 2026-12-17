@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowDownLeft, ArrowUpRight, Box, Building, Columns3, CornerDownLeft, FileText, Keyboard, Layers, LayoutDashboard,
-  Plus, Receipt, Coins, Search, Settings, TrendingUp, Truck, Users, AppWindow, ChartColumn, Wallet, Landmark,
+  Plus, Receipt, Coins, Search, Settings, TrendingUp, Truck, Users, AppWindow, ChartColumn, Wallet, Landmark, BadgePercent, FileUp, Target,
 } from 'lucide-react';
 import { api } from '../api';
 import { useEu } from '../App';
@@ -26,6 +26,9 @@ export const NAVEGACAO: Comando[] = [
   { id: 'n-ban', titulo: 'Contas bancárias e extrato', icone: Landmark, grupo: 'Ir para', ir: '/financeiro/contas', modulo: 'financeiro' },
   { id: 'n-dre', titulo: 'DRE', icone: TrendingUp, grupo: 'Ir para', ir: '/dre', atalho: 'g d', modulo: 'dre' },
   { id: 'n-cprod', titulo: 'Custos da produção (lançar material, tinta, perfil…)', icone: Coins, grupo: 'Ir para', ir: '/producao/custos', atalho: 'g u', modulo: 'custos' },
+  { id: 'n-ven', titulo: 'Vendas e metas', icone: Target, grupo: 'Ir para', ir: '/vendas', atalho: 'g v', modulo: 'pedidos' },
+  { id: 'n-com', titulo: 'Comissões de vendedores', icone: BadgePercent, grupo: 'Ir para', ir: '/financeiro/comissoes', modulo: 'financeiro' },
+  { id: 'n-ext', titulo: 'Conciliação bancária (importar extrato OFX)', icone: FileUp, grupo: 'Ir para', ir: '/financeiro/conciliacao', modulo: 'financeiro' },
   { id: 'n-cus', titulo: 'Custo por pedido', icone: ChartColumn, grupo: 'Ir para', ir: '/custos', modulo: 'custos' },
   { id: 'n-cfg', titulo: 'Configurações', icone: Settings, grupo: 'Ir para', ir: '/configuracoes', atalho: 'g s' },
   { id: 'a-orc', titulo: 'Novo orçamento', icone: Plus, grupo: 'Criar', ir: '/orcamentos?novo=1', atalho: 'n o', modulo: 'pedidos' },

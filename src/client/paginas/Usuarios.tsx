@@ -30,7 +30,7 @@ export function Usuarios() {
     carregar();
   }, []);
 
-  async function alterar(u: Usuario, mudanca: Partial<{ perfil: Perfil; ativo: boolean }>) {
+  async function alterar(u: Usuario, mudanca: Partial<{ perfil: Perfil; ativo: boolean; comissao_percentual: number }>) {
     try {
       await api.patch(`/usuarios/${u.id}`, mudanca);
       avisar('Usuário atualizado.');
@@ -59,7 +59,7 @@ export function Usuarios() {
 
       <table className="tabela">
         <thead>
-          <tr><th>Usuário</th><th>Perfil</th><th>Último acesso</th><th>Situação</th><th /></tr>
+          <tr><th>Usuário</th><th>Perfil</th><th>Comissão</th><th>Último acesso</th><th>Situação</th><th /></tr>
         </thead>
         <tbody>
           {lista.map((u) => (
@@ -72,6 +72,23 @@ export function Usuarios() {
                 <select value={u.perfil} onChange={(e) => alterar(u, { perfil: e.target.value as Perfil })} aria-label="Perfil">
                   {PERFIS.map((p) => <option key={p} value={p}>{ROTULOS_PERFIL[p]}</option>)}
                 </select>
+              </td>
+              <td>
+                <span className="campo-porcento">
+                  <input
+                    key={`${u.id}-${u.comissao_percentual}`}
+                    defaultValue={u.comissao_percentual ? String(u.comissao_percentual).replace('.', ',') : ''}
+                    inputMode="decimal"
+                    placeholder="0"
+                    aria-label={`Comissão de ${u.nome} (%)`}
+                    onBlur={(e) => {
+                      const v = Number(e.target.value.replace(',', '.') || 0);
+                      if (Number.isNaN(v) || v < 0 || v > 50) return avisar('Comissão deve ficar entre 0 e 50%.', 'erro');
+                      if (v !== (u.comissao_percentual ?? 0)) alterar(u, { comissao_percentual: v });
+                    }}
+                  />
+                  %
+                </span>
               </td>
               <td className="suave">
                 {u.ultimo_acesso ? new Date(u.ultimo_acesso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : 'Nunca entrou'}

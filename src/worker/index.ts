@@ -16,6 +16,10 @@ import { rotasCustos } from './rotas/custos';
 import { rotasDre } from './rotas/dre';
 import { rotasBusca } from './rotas/busca';
 import { rotasApontamentos } from './rotas/apontamentos';
+import { rotasPublico } from './rotas/publico';
+import { rotasComissoes } from './rotas/comissoes';
+import { rotasExtrato } from './rotas/extrato';
+import { rotasVendas } from './rotas/vendas';
 import { ErroNegocio } from './lib/crud';
 
 z.config(z.locales.ptBR()); // mensagens de validação em português
@@ -36,6 +40,8 @@ api.use(async (c, next) => {
   await next();
 });
 api.route('/auth', rotasAuth);
+// Página pública da proposta (cliente aprova pelo link, sem login).
+api.route('/publico', rotasPublico);
 api.use(exigirLogin);
 
 api.get('/eu', (c) => {
@@ -63,6 +69,9 @@ api.route('/pedidos', rotasPedidos);
 api.route('/configuracoes', rotasConfiguracoes);
 api.route('/financeiro', rotasFinanceiro);
 api.route('/custos/apontamentos', rotasApontamentos);
+api.route('/comissoes', rotasComissoes);
+api.route('/extrato', rotasExtrato);
+api.route('/vendas', rotasVendas);
 api.route('/custos', rotasCustos);
 api.route('/dre', rotasDre);
 api.route('/busca', rotasBusca);

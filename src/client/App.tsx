@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import {
   AppWindow, ArrowDownLeft, ArrowUpRight, ChartColumn, ChevronsUpDown, Columns3, FileText, Keyboard, Landmark, Layers,
-  LayoutDashboard, LogOut, Coins, Menu, X, GraduationCap, UserPlus, KeyRound, Search, Settings, TrendingUp, Users, Wallet,
+  LayoutDashboard, LogOut, Coins, BadgePercent, FileUp, Target, Menu, X, GraduationCap, UserPlus, KeyRound, Search, Settings, TrendingUp, Users, Wallet,
 } from 'lucide-react';
 import { api, type Eu } from './api';
 import { Login, type ModoLogin } from './paginas/Login';
@@ -18,6 +18,9 @@ import { PedidoDetalhe, Pedidos } from './paginas/vendas/Pedidos';
 import { PainelFinanceiro } from './paginas/financeiro/Painel';
 import { AbrirLancamento, Lancamentos } from './paginas/financeiro/Lancamentos';
 import { RelatorioContas } from './paginas/financeiro/Relatorio';
+import { Comissoes } from './paginas/financeiro/Comissoes';
+import { Conciliacao } from './paginas/financeiro/Conciliacao';
+import { Vendas } from './paginas/gestao/Vendas';
 import { ContasBancarias } from './paginas/financeiro/Contas';
 import { CustoPedido, CustosPedidos } from './paginas/gestao/Custos';
 import { PaginaCustosProducao } from './paginas/gestao/CustosProducao';
@@ -58,11 +61,14 @@ const MENU: { grupo: string; itens: ItemMenu[] }[] = [
       { caminho: '/financeiro/receber', rotulo: 'A receber', icone: ArrowDownLeft, modulo: 'financeiro' },
       { caminho: '/financeiro/pagar', rotulo: 'A pagar', icone: ArrowUpRight, modulo: 'financeiro' },
       { caminho: '/financeiro/contas', rotulo: 'Contas bancárias', icone: Landmark, modulo: 'financeiro' },
+      { caminho: '/financeiro/conciliacao', rotulo: 'Conciliação (extrato)', icone: FileUp, modulo: 'financeiro' },
+      { caminho: '/financeiro/comissoes', rotulo: 'Comissões', icone: BadgePercent, modulo: 'financeiro' },
     ],
   },
   {
     grupo: 'Resultados',
     itens: [
+      { caminho: '/vendas', rotulo: 'Vendas e metas', icone: Target, modulo: 'pedidos' },
       { caminho: '/dre', rotulo: 'DRE', icone: TrendingUp, modulo: 'dre' },
       { caminho: '/custos', rotulo: 'Custo por pedido', icone: ChartColumn, modulo: 'custos' },
     ],
@@ -219,6 +225,9 @@ function Casca({ aoSair }: { aoSair: () => void }) {
               <Route path="/financeiro/pagar" element={<Lancamentos key="pagar" tipo="pagar" />} />
               <Route path="/financeiro/lancamento/:id" element={<AbrirLancamento />} />
               <Route path="/financeiro/relatorio" element={<RelatorioContas />} />
+              <Route path="/financeiro/comissoes" element={<Comissoes />} />
+              <Route path="/financeiro/conciliacao" element={<Conciliacao />} />
+              <Route path="/vendas" element={<Vendas />} />
               <Route path="/financeiro/contas" element={<ContasBancarias />} />
             </>
           )}

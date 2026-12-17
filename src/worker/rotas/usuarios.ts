@@ -8,7 +8,7 @@ import { gerarHash, senhaProvisoria, validarForcaSenha } from '../lib/senha';
 const perfil = z.enum(['admin', 'financeiro', 'comercial', 'producao']);
 
 /** Nunca devolver o hash da senha. */
-const COLUNAS = `id, email, nome, perfil, ativo, trocar_senha, ultimo_acesso, criado_em, atualizado_em,
+const COLUNAS = `id, email, nome, perfil, ativo, trocar_senha, ultimo_acesso, criado_em, atualizado_em, comissao_percentual,
   (senha_hash IS NOT NULL) AS tem_senha`;
 
 const novoUsuario = z.object({
@@ -25,6 +25,7 @@ const alteracaoUsuario = z
     nome: z.string().trim().min(2).max(120).optional(),
     perfil: perfil.optional(),
     ativo: z.boolean().optional(),
+    comissao_percentual: z.number().min(0).max(50).optional(),
   })
   .strict();
 
@@ -93,11 +94,12 @@ export const rotasUsuarios = new Hono<AppEnv>()
       nome: dados.nome ?? antes.nome,
       perfil: dados.perfil ?? antes.perfil,
       ativo: dados.ativo === undefined ? antes.ativo : dados.ativo ? 1 : 0,
+      comissao_percentual: dados.comissao_percentual ?? (antes as any).comissao_percentual,
     };
     await db.batch([
       db
-        .prepare("UPDATE usuarios SET nome = ?, perfil = ?, ativo = ?, atualizado_em = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?")
-        .bind(depois.nome, depois.perfil, depois.ativo, id),
+        .prepare("UPDATE usuarios SET nome = ?, perfil = ?, ativo = ?, comissao_percentual = ?, atualizado_em = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?")
+        .bind(depois.nome, depois.perfil, depois.ativo, depois.comissao_percentual, id),
       ...(depois.ativo ? [] : [db.prepare('DELETE FROM sessoes WHERE usuario_id = ?').bind(id)]),
       registrarAuditoria(db, c.get('usuario'), c.req.raw, { acao: 'alterar', entidade: 'usuarios', entidadeId: id, antes, depois }),
     ]);

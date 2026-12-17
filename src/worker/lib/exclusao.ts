@@ -33,6 +33,8 @@ export async function opsExcluirPedido(db: D1Database, id: number) {
     orcamento_id: pedido.orcamento_id as number,
     snapshot: { pedido, parcelas: parcelas.results, lancamentos: lancs.results, baixas: baixas.results, custos_producao: apont.results },
     ops: [
+      db.prepare(`DELETE FROM comissoes_pagas WHERE baixa_id IN (SELECT id FROM baixas WHERE lancamento_id IN (${lancIds}))`).bind(id, id),
+      db.prepare(`UPDATE extrato_itens SET baixa_id = NULL, situacao = 'pendente', conciliado_em = NULL WHERE baixa_id IN (SELECT id FROM baixas WHERE lancamento_id IN (${lancIds}))`).bind(id, id),
       db.prepare(`DELETE FROM baixas WHERE lancamento_id IN (${lancIds})`).bind(id, id),
       db.prepare(`DELETE FROM lancamentos WHERE ${SQL_RECEBER_DO_PEDIDO}`).bind(id, id),
       db.prepare('UPDATE lancamentos SET pedido_id = NULL WHERE pedido_id = ?').bind(id),

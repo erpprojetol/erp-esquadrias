@@ -6,7 +6,7 @@ import { centavosParaTexto, dinheiro, lerDinheiro, lerNumero, numero, numeroPara
 import { dataBR, Modal, STATUS_ORCAMENTO } from '../../componentes/Modal';
 import { avisar } from '../../componentes/Toast';
 import { DetalhesExclusaoPedido, type ResumoExclusao } from './Pedidos';
-import { Trash2 } from 'lucide-react';
+import { Copy, Eye, MessageSquareText, Send, Trash2 } from 'lucide-react';
 
 export interface Totais {
   custo_centavos: number;
@@ -40,6 +40,8 @@ export interface ItemOrc {
 
 export interface Orc {
   id: number;
+  vendedor_id: number | null;
+  comissao_percentual: number | null;
   numero: string;
   status: string;
   cliente_id: number;
@@ -93,6 +95,11 @@ export function Orcamento() {
   const [aprovar, setAprovar] = useState(false);
   const [recusar, setRecusar] = useState(false);
   const [excluir, setExcluir] = useState(false);
+  const [enviarLink, setEnviarLink] = useState(false);
+  const [link, setLink] = useState<LinkInfo | null>(null);
+  useEffect(() => {
+    api.get<LinkInfo | null>(`/orcamentos/${id}/link`).then(setLink).catch(() => {});
+  }, [id, enviarLink, orc?.status]);
   const [dadosAbertos, setDadosAbertos] = useState(false);
 
   const carregar = () => api.get<Orc>(`/orcamentos/${id}`).then(setOrc);
@@ -136,6 +143,9 @@ export function Orcamento() {
           </p>
         </div>
         <div className="acoes">
+          {podeEscrever && ['rascunho', 'enviado'].includes(orc.status) && orc.itens.length > 0 && (
+            <button className="whatsapp" onClick={() => setEnviarLink(true)}><Send size={15} /> Enviar pelo WhatsApp</button>
+          )}
           <Link className="botao secundario" to={`/orcamentos/${orc.id}/proposta`}>Proposta / imprimir</Link>
           {editavel && orc.status === 'rascunho' && <button className="secundario" onClick={() => situacao('enviado')}>Marcar como enviado</button>}
           {editavel && <button className="secundario" onClick={() => setRecusar(true)}>Recusado</button>}
@@ -152,6 +162,7 @@ export function Orcamento() {
       </div>
 
       {msg && <div className={`aviso ${msg.tipo}`}>{msg.texto}</div>}
+      {link && <SituacaoLink l={link} />}
       {orc.status === 'recusado' && orc.motivo_recusa && <div className="aviso erro">Motivo da recusa: {orc.motivo_recusa}</div>}
       {orc.status === 'aprovado' && <div className="aviso ok">Orçamento aprovado. Os valores estão congelados; para mudanças, duplique.</div>}
 
@@ -270,6 +281,7 @@ export function Orcamento() {
           aoConfirmar={(motivo) => acao(async () => { setOrc(await api.post<Orc>(`/orcamentos/${id}/situacao`, { status: 'recusado', motivo })); setRecusar(false); })}
         />
       )}
+      {enviarLink && <EnviarLinkModal orc={orc} aoFechar={() => setEnviarLink(false)} aoEnviar={carregar} />}
       {excluir && <ExcluirOrcamentoModal orcamentoId={orc.id} aoFechar={() => setExcluir(false)} />}
     </>
   );
@@ -301,7 +313,12 @@ function DadosOrcamento({ orc, cores, condicoes, prazos, editavel, aoSalvar }: {
     prazo_entrega_id: orc.prazo_entrega_id ? String(orc.prazo_entrega_id) : '',
     observacoes: orc.observacoes ?? '',
     observacoes_internas: orc.observacoes_internas ?? '',
+    vendedor_id: orc.vendedor_id ? String(orc.vendedor_id) : '',
   });
+  const [vendedores, setVendedores] = useState<{ id: number; nome: string; comissao_percentual: number }[]>([]);
+  useEffect(() => {
+    api.get<typeof vendedores>('/orcamentos/vendedores').then(setVendedores).catch(() => {});
+  }, []);
   const [erro, setErro] = useState<string | null>(null);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
@@ -328,6 +345,7 @@ function DadosOrcamento({ orc, cores, condicoes, prazos, editavel, aoSalvar }: {
           prazo_entrega_id: f.prazo_entrega_id ? Number(f.prazo_entrega_id) : null,
           observacoes: f.observacoes,
           observacoes_internas: f.observacoes_internas,
+          ...(f.vendedor_id ? { vendedor_id: Number(f.vendedor_id) } : {}),
         }),
       );
     } catch (err) {
@@ -368,6 +386,13 @@ function DadosOrcamento({ orc, cores, condicoes, prazos, editavel, aoSalvar }: {
             {prazos.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
           </select>
           <small>Define a previsão de entrega do pedido.</small>
+        </label>
+        <label className="campo metade">
+          <span>Vendedor</span>
+          <select value={f.vendedor_id} onChange={set('vendedor_id')}>
+            <option value="">—</option>
+            {vendedores.map((v) => <option key={v.id} value={v.id}>{v.nome}{v.comissao_percentual ? ` · comissão ${numero(v.comissao_percentual)}%` : ''}</option>)}
+          </select>
         </label>
         <label className="campo inteira"><span>Observações (aparecem na proposta)</span><textarea value={f.observacoes} onChange={set('observacoes')} rows={3} maxLength={2000} /></label>
         <label className="campo inteira"><span>Observações internas (só no sistema)</span><textarea value={f.observacoes_internas} onChange={set('observacoes_internas')} rows={2} maxLength={2000} /></label>
@@ -719,6 +744,104 @@ function ExcluirOrcamentoModal({ orcamentoId, aoFechar }: { orcamentoId: number;
           {precisaCiente && (
             <label className="check-inline"><input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.target.checked)} /> Entendi: excluir o orçamento, o pedido{r.pedido!.receber.quantidade > 0 ? ' e as contas a receber dele' : ''}.</label>
           )}
+        </>
+      )}
+    </Modal>
+  );
+}
+
+interface LinkInfo {
+  id: number;
+  expira_em: string;
+  revogado: number;
+  visualizacoes: number;
+  visualizado_em: string | null;
+  resposta: 'aprovado' | 'ajuste' | null;
+  resposta_nome: string | null;
+  resposta_mensagem: string | null;
+  respondido_em: string | null;
+  criado_em: string;
+}
+
+const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+
+/** Mostra se o cliente abriu o link e o que respondeu. */
+function SituacaoLink({ l }: { l: LinkInfo }) {
+  if (l.resposta === 'ajuste')
+    return (
+      <div className="aviso alerta">
+        <MessageSquareText size={16} />
+        <span><strong>{l.resposta_nome} pediu ajuste</strong> em {dataHora(l.respondido_em!)}: “{l.resposta_mensagem}”. Faça uma nova revisão e envie o link de novo.</span>
+      </div>
+    );
+  if (l.resposta === 'aprovado')
+    return <div className="aviso ok"><span>Aprovado pelo cliente pelo link: <strong>{l.resposta_nome}</strong>, em {dataHora(l.respondido_em!)}.</span></div>;
+  if (l.revogado) return null;
+  return (
+    <div className="aviso info">
+      <Eye size={16} />
+      <span>
+        Link enviado em {dataHora(l.criado_em)} (vale até {dataBR(l.expira_em)}).{' '}
+        {l.visualizacoes ? <>O cliente abriu <strong>{l.visualizacoes} {l.visualizacoes === 1 ? 'vez' : 'vezes'}</strong>, a última em {dataHora(l.visualizado_em!)}.</> : 'O cliente ainda não abriu.'}
+      </span>
+    </div>
+  );
+}
+
+/** Gera o link seguro da proposta e abre o WhatsApp com a mensagem pronta. */
+function EnviarLinkModal({ orc, aoFechar, aoEnviar }: { orc: Orc; aoFechar: () => void; aoEnviar: () => void }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [expira, setExpira] = useState('');
+  const [erro, setErro] = useState<string | null>(null);
+  const [telefone, setTelefone] = useState(orc.cliente_whatsapp || orc.cliente_telefone || '');
+  const [gerando, setGerando] = useState(false);
+
+  async function gerar() {
+    setGerando(true);
+    try {
+      const r = await api.post<{ token: string; expira_em: string }>(`/orcamentos/${orc.id}/link`, {});
+      setUrl(`${window.location.origin}/p/${r.token}`);
+      setExpira(r.expira_em);
+      aoEnviar();
+    } catch (e) {
+      setErro(e instanceof ErroApi ? e.message : 'Erro ao gerar o link.');
+    } finally {
+      setGerando(false);
+    }
+  }
+  // Pessoa: primeiro nome; empresa (Ltda, SPE, S.A.…): nome completo.
+  const empresa = /\b(ltda|spe|s\.?a\.?|eireli|me|epp|construtora|incorporadora|arquitetura|hotel|cl[ií]nica)\b/i.test(orc.cliente_nome);
+  const primeiroNome = empresa ? orc.cliente_nome : orc.cliente_nome.split(' ')[0];
+  const mensagem = url
+    ? `Olá, ${primeiroNome}! Segue a proposta ${orc.numero}${orc.obra_nome ? ` (${orc.obra_nome})` : ''}, no valor de ${dinheiro(orc.totais.total_centavos)}.\n\nVocê pode ver todos os itens e aprovar direto pelo link:\n${url}\n\nVálida até ${dataBR(expira)}. Qualquer dúvida, estou à disposição.`
+    : '';
+  const digitos = telefone.replace(/\D/g, '');
+  const numeroWa = digitos.length >= 12 ? digitos : digitos.length >= 10 ? `55${digitos}` : '';
+  const linkWa = `https://wa.me/${numeroWa}?text=${encodeURIComponent(mensagem)}`;
+
+  return (
+    <Modal titulo="Enviar proposta pelo WhatsApp" aoFechar={aoFechar} rodape={<><span className="espaco" /><button className="secundario" onClick={aoFechar}>Fechar</button></>}>
+      {erro && <div className="aviso erro">{erro}</div>}
+      {!url ? (
+        <>
+          <p>O sistema cria um link seguro onde o cliente vê a proposta e pode <strong>aprovar</strong> ou <strong>pedir ajuste</strong>. Ao aprovar, o pedido e as parcelas são gerados sozinhos.</p>
+          <ul className="lista-exclusao">
+            <li>O link vale até a validade do orçamento ({orc.validade ? dataBR(orc.validade) : 'em 15 dias'}).</li>
+            <li>Se você gerar um link novo, o anterior deixa de funcionar.</li>
+            {!orc.condicao_pagamento_id && <li><strong>Este orçamento não tem condição de pagamento.</strong> Se o cliente aprovar, será lançada uma parcela única na aprovação.</li>}
+          </ul>
+          <button onClick={gerar} disabled={gerando}><Send size={15} /> {gerando ? 'Gerando…' : 'Gerar link'}</button>
+        </>
+      ) : (
+        <>
+          <label className="campo"><span>WhatsApp do cliente</span><input value={telefone} onChange={(e) => setTelefone(e.target.value)} inputMode="tel" placeholder="(41) 99999-9999" /></label>
+          <div className="mensagem-acesso">{mensagem}</div>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <a className="botao whatsapp" href={linkWa} target="_blank" rel="noreferrer"><Send size={15} /> Abrir no WhatsApp</a>
+            <button className="secundario" onClick={() => navigator.clipboard.writeText(mensagem).then(() => avisar('Mensagem copiada.'))}><Copy size={14} /> Copiar mensagem</button>
+            <button className="secundario" onClick={() => navigator.clipboard.writeText(url).then(() => avisar('Link copiado.'))}><Copy size={14} /> Copiar só o link</button>
+          </div>
+          {!numeroWa && <p className="suave pequeno">Sem número: o WhatsApp abre para você escolher o contato.</p>}
         </>
       )}
     </Modal>

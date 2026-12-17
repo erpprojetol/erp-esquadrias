@@ -55,7 +55,10 @@ export const rotasPublico = new Hono<AppEnv>()
       resposta_nome: l.resposta_nome,
       respondido_em: l.respondido_em,
       expira_em: l.expira_em,
-      empresa: { nome: cfg.empresa_nome ?? 'Projetol', contato: cfg.empresa_contato ?? null },
+      empresa: {
+        nome: cfg.empresa_nome ?? 'Projetol', razao_social: cfg.empresa_razao_social ?? null, cnpj: cfg.empresa_cnpj ?? null, ie: cfg.empresa_ie ?? null,
+        endereco: cfg.empresa_endereco ?? null, telefone: cfg.empresa_telefone ?? null, email: cfg.empresa_email ?? null, contato: cfg.empresa_contato ?? null,
+      },
       numero: o.numero,
       criado_em: o.criado_em,
       validade: o.validade,

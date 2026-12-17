@@ -204,3 +204,8 @@ Ideias levantadas a partir de outros ERPs do setor:
 - **Comissões** (Financeiro → Comissões): % por vendedor (Configurações → Usuários), vendedor escolhido no orçamento, % congelado na aprovação. Calculadas sobre o **recebido** no período; "Lançar no contas a pagar" cria uma conta por pedido (categoria Comissões, entra no custo do pedido). Cada recebimento só gera comissão uma vez; se a conta for cancelada, volta para "a lançar".
 - **Conciliação bancária** (Financeiro → Conciliação): importa extrato **OFX** (SGML e XML, Windows-1252 ou UTF-8), sem duplicar (FITID). Sugere o pagamento já lançado (conciliar), a conta em aberto de mesmo valor (dar baixa) ou criar o lançamento; também dá para ignorar e desfazer.
 - **Vendas e metas** (Resultados → Vendas e metas): vendido × meta por mês, pedidos, ticket médio, conversão de orçamentos, recebido, e recortes por vendedor, material (alumínio/PVC), clientes e tipologias. Metas definidas pelo administrador.
+
+## Novidades de 17/12 (fim da manhã)
+- **Aviso de novidades** ilustrado (`componentes/Novidades.tsx`): aparece uma vez para cada usuário (`usuarios.novidades_vistas`, migração 0011). Para anunciar novidades futuras, edite a lista e troque `VERSAO_NOVIDADES`. Usuário novo vê o tutorial, não o aviso. Pode ser reaberto no menu do usuário.
+- **Dados da empresa na proposta** (migração 0012, editáveis em Configurações → Padrões): razão social, CNPJ, IE, endereço, telefone e e-mail no cabeçalho da proposta (tela, PDF e link do cliente) e no rodapé do relatório de contas.
+- Regras de celular valem só na tela (`@media screen`), para não afetar a impressão/PDF.

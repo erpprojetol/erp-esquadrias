@@ -27,7 +27,7 @@ export function Proposta() {
         <button onClick={() => window.print()}>Imprimir / PDF</button>
       </div>
 
-      <DocumentoProposta p={orc} empresa={{ nome: cfg.empresa_nome, contato: cfg.empresa_contato }} />
+      <DocumentoProposta p={orc} empresa={empresaDasConfiguracoes(cfg)} />
     </>
   );
 }
@@ -57,11 +57,45 @@ export interface DadosProposta {
 }
 
 /** O "papel" da proposta, usado na impressão e na página que o cliente abre pelo link. */
-export function DocumentoProposta({ p, empresa, semAssinatura }: { p: DadosProposta; empresa: { nome?: string | null; contato?: string | null }; semAssinatura?: boolean }) {
+export interface DadosEmpresa {
+  nome?: string | null;
+  razao_social?: string | null;
+  cnpj?: string | null;
+  ie?: string | null;
+  endereco?: string | null;
+  telefone?: string | null;
+  email?: string | null;
+  contato?: string | null;
+}
+
+export const empresaDasConfiguracoes = (cfg: Record<string, string>): DadosEmpresa => ({
+  nome: cfg.empresa_nome, razao_social: cfg.empresa_razao_social, cnpj: cfg.empresa_cnpj, ie: cfg.empresa_ie,
+  endereco: cfg.empresa_endereco, telefone: cfg.empresa_telefone, email: cfg.empresa_email, contato: cfg.empresa_contato,
+});
+
+/** Bloco com razão social, CNPJ, IE e contatos da empresa, abaixo do logo. */
+function BlocoEmpresa({ e }: { e: DadosEmpresa }) {
+  const docs = [e.cnpj && `CNPJ ${e.cnpj}`, e.ie && `IE ${e.ie}`].filter(Boolean).join(' · ');
+  const contatos = [e.telefone, e.email, e.contato].filter(Boolean).join(' · ');
+  if (!e.razao_social && !docs && !e.endereco && !contatos) return null;
+  return (
+    <div className="proposta-empresa">
+      {e.razao_social && <strong>{e.razao_social}</strong>}
+      {docs && <span>{docs}</span>}
+      {e.endereco && <span>{e.endereco}</span>}
+      {contatos && <span>{contatos}</span>}
+    </div>
+  );
+}
+
+export function DocumentoProposta({ p, empresa, semAssinatura }: { p: DadosProposta; empresa: DadosEmpresa; semAssinatura?: boolean }) {
   return (
       <article className="proposta">
         <header className="proposta-topo">
-          <img src="/marca/logo-projetol-escuro.svg" alt="Projetol" />
+          <div className="proposta-marca">
+            <img src="/marca/logo-projetol-escuro.svg" alt={empresa.nome ?? 'Projetol'} />
+            <BlocoEmpresa e={empresa} />
+          </div>
           <div>
             <h1>Proposta comercial</h1>
             <p>Nº {p.numero}</p>
@@ -129,7 +163,7 @@ export function DocumentoProposta({ p, empresa, semAssinatura }: { p: DadosPropo
             <span />
             <p>De acordo — {p.cliente_nome}</p>
           </div>}
-          <p>{empresa.nome}{empresa.contato && ` · ${empresa.contato}`}</p>
+          <p>{empresa.nome}{(empresa.telefone || empresa.contato) && ` · ${empresa.telefone || empresa.contato}`}</p>
         </footer>
       </article>
   );

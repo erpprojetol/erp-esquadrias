@@ -183,7 +183,7 @@ export function RelatorioContas() {
           </table>
         )}
         <footer className="relatorio-rodape">
-          {empresa.empresa_nome || 'Projetol'}{empresa.empresa_contato && ` · ${empresa.empresa_contato}`} · Relatório gerado pelo Projetol ERP
+          {[empresa.empresa_razao_social || empresa.empresa_nome || 'Projetol', empresa.empresa_cnpj && `CNPJ ${empresa.empresa_cnpj}`, empresa.empresa_telefone || empresa.empresa_contato].filter(Boolean).join(' · ')} · Relatório gerado pelo Projetol ERP
         </footer>
       </article>
     </>

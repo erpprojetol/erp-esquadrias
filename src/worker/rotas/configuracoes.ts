@@ -12,6 +12,12 @@ const CHAVES = {
   aliquota_impostos: z.string().regex(/^\d{1,2}([.,]\d{1,2})?$/, 'Informe um percentual').transform((v) => v.replace(',', '.')),
   empresa_nome: z.string().min(1).max(200),
   empresa_contato: z.string().max(500),
+  empresa_razao_social: z.string().max(200),
+  empresa_cnpj: z.string().max(20),
+  empresa_ie: z.string().max(30),
+  empresa_endereco: z.string().max(300),
+  empresa_telefone: z.string().max(60),
+  empresa_email: z.string().max(200),
   observacoes_proposta: z.string().max(2000),
 } as const;
 

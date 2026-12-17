@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import {
   AppWindow, ArrowDownLeft, ArrowUpRight, ChartColumn, ChevronsUpDown, Columns3, FileText, Keyboard, Landmark, Layers,
-  LayoutDashboard, LogOut, Coins, BadgePercent, FileUp, Target, Menu, X, GraduationCap, UserPlus, KeyRound, Search, Settings, TrendingUp, Users, Wallet,
+  LayoutDashboard, LogOut, Coins, Sparkles, BadgePercent, FileUp, Target, Menu, X, GraduationCap, UserPlus, KeyRound, Search, Settings, TrendingUp, Users, Wallet,
 } from 'lucide-react';
 import { api, type Eu } from './api';
 import { Login, type ModoLogin } from './paginas/Login';
@@ -28,6 +28,7 @@ import { DrePagina } from './paginas/gestao/Dre';
 import { ConfiguracoesHub } from './paginas/ConfiguracoesHub';
 import { AjudaAtalhos, Paleta, useAtalhos } from './componentes/Paleta';
 import { Tutorial } from './componentes/Tutorial';
+import { Novidades, VERSAO_NOVIDADES } from './componentes/Novidades';
 import { Toasts } from './componentes/Toast';
 
 const ContextoEu = createContext<Eu | null>(null);
@@ -116,6 +117,8 @@ function Casca({ aoSair }: { aoSair: () => void }) {
   const [paleta, setPaleta] = useState(false);
   const [ajuda, setAjuda] = useState(false);
   const [tutorial, setTutorial] = useState(!!eu.mostrar_tutorial);
+  // Quem já usa o sistema vê as novidades; quem está começando vê o tutorial (e já conhece tudo por ele).
+  const [novidades, setNovidades] = useState(!eu.mostrar_tutorial && (eu.novidades_vistas ?? '') < VERSAO_NOVIDADES);
   const [menuUsuario, setMenuUsuario] = useState(false);
   const [menuMovel, setMenuMovel] = useState(false);
   const local = useLocation();
@@ -175,6 +178,7 @@ function Casca({ aoSair }: { aoSair: () => void }) {
                 <NavLink to="/configuracoes/minha-conta" style={{ textDecoration: 'none' }}>
                   <button><KeyRound size={15} /> Alterar minha senha</button>
                 </NavLink>
+                <button onClick={() => { setMenuUsuario(false); setNovidades(true); }}><Sparkles size={15} /> Novidades</button>
                 <button onClick={() => { setMenuUsuario(false); setTutorial(true); }}><GraduationCap size={15} /> Tutorial do sistema</button>
                 {eu.usuario.perfil === 'admin' && (
                   <NavLink to="/configuracoes/usuarios" style={{ textDecoration: 'none' }}>
@@ -256,6 +260,7 @@ function Casca({ aoSair }: { aoSair: () => void }) {
       {paleta && <Paleta aoFechar={() => setPaleta(false)} />}
       {ajuda && <AjudaAtalhos aoFechar={() => setAjuda(false)} />}
       {tutorial && <Tutorial aoFechar={() => setTutorial(false)} />}
+      {novidades && !tutorial && <Novidades aoFechar={() => setNovidades(false)} />}
       <Toasts />
     </div>
   );

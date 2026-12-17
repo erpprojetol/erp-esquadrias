@@ -50,12 +50,20 @@ api.get('/eu', (c) => {
     usuario: { id: u.id, email: u.email, nome: u.nome, perfil: u.perfil },
     trocar_senha: !!u.trocar_senha,
     mostrar_tutorial: !u.tutorial_visto,
+    novidades_vistas: (u as any).novidades_vistas ?? null,
     perfilRotulo: PERFIS[u.perfil].rotulo,
     permissoes: permissoesDe(u.perfil),
   });
 });
 
 /** Marca o tutorial de boas-vindas como visto (só para o próprio usuário). */
+/** Marca o aviso de novidades como visto (versão = data das novidades). */
+api.post('/eu/novidades', async (c) => {
+  const { versao } = z.object({ versao: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).parse(await c.req.json());
+  await c.env.DB.prepare('UPDATE usuarios SET novidades_vistas = ? WHERE id = ?').bind(versao, c.get('usuario').id).run();
+  return c.json({ ok: true });
+});
+
 api.post('/eu/tutorial', async (c) => {
   await c.env.DB.prepare('UPDATE usuarios SET tutorial_visto = 1 WHERE id = ?').bind(c.get('usuario').id).run();
   return c.json({ ok: true });

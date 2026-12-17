@@ -32,6 +32,7 @@ export interface Eu {
   usuario: { id: number; email: string; nome: string; perfil: Perfil };
   trocar_senha: boolean;
   mostrar_tutorial?: boolean;
+  novidades_vistas?: string | null;
   perfilRotulo: string;
   permissoes: Record<string, Acesso>;
 }

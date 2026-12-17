@@ -4,7 +4,7 @@ import { CircleCheck, MessageSquareText, Printer } from 'lucide-react';
 import { api, ErroApi } from '../api';
 import { dinheiro } from '../formato';
 import { dataBR } from '../componentes/Modal';
-import { DocumentoProposta, type DadosProposta } from './vendas/Proposta';
+import { DocumentoProposta, type DadosEmpresa, type DadosProposta } from './vendas/Proposta';
 
 type Situacao = 'aberta' | 'aprovada' | 'ajuste_solicitado' | 'expirada' | 'indisponivel';
 type Dados = DadosProposta & {
@@ -12,7 +12,7 @@ type Dados = DadosProposta & {
   resposta_nome: string | null;
   respondido_em: string | null;
   expira_em: string;
-  empresa: { nome: string; contato: string | null };
+  empresa: DadosEmpresa & { nome: string };
 };
 
 /** Página que o cliente abre pelo link do WhatsApp: vê a proposta e aprova (ou pede ajuste). Sem login. */

@@ -8,8 +8,14 @@ const CAMPOS: { chave: string; rotulo: string; ajuda?: string; tipo?: 'textarea'
   { chave: 'condicao_padrao_id', rotulo: 'Condição de pagamento padrão', tipo: 'condicao' },
   { chave: 'prazo_padrao_id', rotulo: 'Prazo de entrega padrão', tipo: 'prazo' },
   { chave: 'observacoes_proposta', rotulo: 'Observações padrão da proposta', tipo: 'textarea' },
-  { chave: 'empresa_nome', rotulo: 'Nome da empresa (rodapé da proposta)' },
-  { chave: 'empresa_contato', rotulo: 'Contato da empresa (telefone, e-mail, site)' },
+  { chave: 'empresa_nome', rotulo: 'Nome fantasia' },
+  { chave: 'empresa_razao_social', rotulo: 'Razão social' },
+  { chave: 'empresa_cnpj', rotulo: 'CNPJ' },
+  { chave: 'empresa_ie', rotulo: 'Inscrição estadual' },
+  { chave: 'empresa_endereco', rotulo: 'Endereço', ajuda: 'Rua, número, bairro, cidade/UF e CEP.' },
+  { chave: 'empresa_telefone', rotulo: 'Telefone / WhatsApp' },
+  { chave: 'empresa_email', rotulo: 'E-mail' },
+  { chave: 'empresa_contato', rotulo: 'Site ou outro contato (opcional)' },
 ];
 
 export function Configuracoes() {
@@ -41,8 +47,14 @@ export function Configuracoes() {
       <p className="sub">Valores padrão dos orçamentos e dados que aparecem na proposta.</p>
       {msg && <div className={`aviso ${msg.tipo}`}>{msg.texto}</div>}
       <form className="cartao grade-campos" onSubmit={salvar} style={{ maxWidth: 820 }}>
-        {CAMPOS.map((c) => (
-          <label key={c.chave} className={`campo ${c.tipo === 'textarea' || c.chave.startsWith('empresa') ? 'inteira' : 'metade'}`}>
+        {CAMPOS.map((c) => [
+          c.chave === 'empresa_nome' && (
+            <div key="titulo-empresa" className="campo inteira secao-config">
+              <h2>Dados da empresa</h2>
+              <small>Aparecem no cabeçalho da proposta (na tela, no PDF e no link enviado ao cliente).</small>
+            </div>
+          ),
+          <label key={c.chave} className={`campo ${c.tipo === 'textarea' || ['empresa_nome', 'empresa_razao_social', 'empresa_endereco'].includes(c.chave) ? 'inteira' : 'metade'}`}>
             <span>{c.rotulo}</span>
             {c.tipo === 'condicao' || c.tipo === 'prazo' ? (
               <select value={valores[c.chave] ?? ''} onChange={(e) => setValores({ ...valores, [c.chave]: e.target.value })}>
@@ -55,8 +67,8 @@ export function Configuracoes() {
               <input value={valores[c.chave] ?? ''} onChange={(e) => setValores({ ...valores, [c.chave]: e.target.value })} />
             )}
             {c.ajuda && <small>{c.ajuda}</small>}
-          </label>
-        ))}
+          </label>,
+        ])}
         <div className="campo inteira"><button type="submit" style={{ alignSelf: 'flex-start' }}>Salvar configurações</button></div>
       </form>
     </>

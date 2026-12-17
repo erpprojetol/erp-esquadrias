@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import { useEu } from '../App';
+import { VERSAO_NOVIDADES } from './Novidades';
 
 interface Passo {
   icone: ComponentType<{ size?: number }>;
@@ -92,6 +93,8 @@ export function Tutorial({ aoFechar }: { aoFechar: () => void }) {
 
   const fechar = (destino?: string) => {
     api.post('/eu/tutorial', {}).catch(() => {});
+    // Quem acabou de conhecer o sistema não precisa do aviso de novidades atual.
+    api.post('/eu/novidades', { versao: VERSAO_NOVIDADES }).catch(() => {});
     aoFechar();
     if (destino) ir(destino);
   };

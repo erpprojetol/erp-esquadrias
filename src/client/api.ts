@@ -22,7 +22,7 @@ export const api = {
   post: <T>(caminho: string, corpo: unknown) => requisicao<T>('POST', caminho, corpo),
   put: <T>(caminho: string, corpo: unknown) => requisicao<T>('PUT', caminho, corpo),
   patch: <T>(caminho: string, corpo: unknown) => requisicao<T>('PATCH', caminho, corpo),
-  delete: <T>(caminho: string) => requisicao<T>('DELETE', caminho),
+  delete: <T>(caminho: string, corpo?: unknown) => requisicao<T>('DELETE', caminho, corpo),
 };
 
 export type Perfil = 'admin' | 'financeiro' | 'comercial' | 'producao';

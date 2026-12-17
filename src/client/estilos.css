@@ -545,7 +545,7 @@ input.direita { text-align: right; }
 
 /* ---------- Telas menores ---------- */
 @media (max-width: 1100px) {
-  .duas-colunas { grid-template-columns: 1fr; }
+  .duas-colunas { grid-template-columns: minmax(0, 1fr); }
   .resumo-orc { position: static; }
   .config-layout { grid-template-columns: 1fr; gap: 1rem; }
   .config-nav { position: static; flex-direction: row; flex-wrap: wrap; }
@@ -667,3 +667,48 @@ input.direita { text-align: right; }
   .barra-ferramentas { flex-wrap: wrap; }
   .grade-kpi { grid-template-columns: 1fr !important; }
 }
+
+/* ---------- Celular: nada pode passar da largura da tela ---------- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+@media (max-width: 860px) {
+  html, body { overflow-x: hidden; max-width: 100%; }
+  .layout { display: block; min-height: 100vh; }
+  .conteudo { padding: 0.9rem 0.85rem 2.5rem; overflow-x: clip; max-width: 100%; }
+  .config-nav h1, .config-nav h2 { flex: none; margin-right: 0.5rem; }
+  .conteudo > *, .cartao, .duas-colunas > *, .duas-colunas-iguais > *, .grade-kpi > * { min-width: 0; }
+  .so-computador { display: none; }
+  h1 { font-size: 1.35rem; }
+  .cabecalho-pagina { gap: 0.6rem; align-items: stretch; }
+  .cabecalho-pagina > button, .cabecalho-pagina > a { align-self: flex-start; }
+  .config-layout { grid-template-columns: minmax(0, 1fr); }
+  .config-layout > * { min-width: 0; }
+  .cabecalho-pagina .acoes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .cartao { padding: 0.9rem; }
+  .cartao-titulo { flex-wrap: wrap; gap: 0.5rem; }
+  .tabela, .tabela-rolavel, .relatorio-tabela, .proposta-itens { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .tabela th, .tabela td.direita { white-space: nowrap; }
+  .tabela td:not(.direita) { min-width: 110px; }
+  .tabela td:first-child { min-width: 0; }
+  .atalho, kbd { display: none; }
+  /* Configurações: abas roláveis na horizontal */
+  .config-nav { flex-wrap: nowrap; overflow-x: auto; gap: 0.25rem; padding-bottom: 0.3rem; max-width: 100%; }
+  .config-nav a { flex: none; white-space: nowrap; }
+  /* Proposta e relatório: documento cabe na tela */
+  .proposta { padding: 1rem; max-width: 100%; font-size: 9.5pt; }
+  .proposta-topo { flex-direction: column; gap: 0.75rem; }
+  .proposta-topo img { max-width: 170px; }
+  .barra-impressao { flex-direction: column; align-items: stretch; }
+  .filtros-relatorio { flex-direction: column; align-items: stretch; }
+  .filtros-relatorio input, .filtros-relatorio select { width: 100%; }
+  /* Formulários e painéis laterais ocupam a tela toda */
+  .painel { width: 100% !important; max-width: 100%; }
+  .modal { width: calc(100vw - 1.5rem) !important; max-width: calc(100vw - 1.5rem); }
+  input, select, textarea { font-size: 16px; } /* evita o zoom automático do iPhone */
+  .abas { overflow-x: auto; max-width: 100%; flex-wrap: nowrap; }
+  .abas button { flex: none; }
+  .campo-icone { flex: 1 1 100%; }
+}
+@media print { html, body { overflow: visible; } }
+
+.lista-exclusao { margin: 0.6rem 0; padding-left: 1.1rem; font-size: 0.9rem; color: var(--texto-2); line-height: 1.6; }
+.aviso.alerta { display: grid; }

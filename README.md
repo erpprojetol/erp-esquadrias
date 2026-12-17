@@ -193,3 +193,7 @@ Ideias levantadas a partir de outros ERPs do setor:
 - **Tutorial de boas-vindas** no primeiro acesso de cada usuário (migração 0009). Pode ser revisto no menu do usuário.
 - **Usuários**: criar pelo atalho N U ou pelo menu do usuário; o admin pode gerar senha provisória ou definir a senha; mensagem de acesso pronta para copiar ou enviar pelo WhatsApp.
 
+
+## Novidades de 17/12
+- **Celular**: nenhuma tela passa da largura; listas rolam de lado; formulários sem zoom automático do iPhone; menu recolhível.
+- **Excluir pedido** (botão Excluir na página do pedido): mostra antes tudo o que vai junto. Contas a receber do pedido e seus recebimentos são excluídos; contas a pagar ligadas ficam, sem o vínculo; custos da produção, parcelas e histórico são apagados; o orçamento volta para "enviado". Exige permissão de escrita em pedidos (e no financeiro, se houver contas a receber). Uma cópia completa vai para a auditoria.

@@ -47,7 +47,7 @@ export function Inicio() {
       <div className="saudacao">
         <h1>{saudacao()}, {eu.usuario.nome.split(' ')[0]}</h1>
         <p>
-          {new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })} · Dica: <kbd>{mac ? '⌘' : 'Ctrl'}</kbd> <kbd>K</kbd> pesquisa qualquer coisa e <kbd>?</kbd> mostra os atalhos.
+          {new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })} <span className="so-computador"> · Dica: <kbd>{mac ? '⌘' : 'Ctrl'}</kbd> <kbd>K</kbd> pesquisa qualquer coisa e <kbd>?</kbd> mostra os atalhos.</span>
         </p>
       </div>
 

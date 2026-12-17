@@ -6,7 +6,7 @@ import { registrarAuditoria } from '../auditoria';
 import type { Modulo } from '../permissoes';
 
 export class ErroNegocio extends Error {
-  constructor(public status: 400 | 404 | 409, mensagem: string) {
+  constructor(public status: 400 | 403 | 404 | 409, mensagem: string) {
     super(mensagem);
   }
 }

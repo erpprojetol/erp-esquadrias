@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType, type FormEvent } from 'react';
-import { AppWindow, CalendarClock, CircleCheck, Columns3, Factory, Hammer, Package, Ruler, Search, TriangleExclamationPoint, X } from 'lucide-react';
+import { AppWindow, CalendarClock, CircleCheck, Columns3, Factory, Hammer, Package, Ruler, Search, Trash2, TriangleExclamationPoint, X } from 'lucide-react';
 import { avisar } from '../../componentes/Toast';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, ErroApi } from '../../api';
@@ -201,6 +201,7 @@ export function PedidoDetalhe() {
   const [anotacao, setAnotacao] = useState('');
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null);
   const [cancelar, setCancelar] = useState(false);
+  const [excluir, setExcluir] = useState(false);
   const [editarPrevisao, setEditarPrevisao] = useState(false);
 
   const carregar = () => api.get<Detalhe>(`/pedidos/${id}`).then(setP);
@@ -245,6 +246,7 @@ export function PedidoDetalhe() {
         <div className="acoes">
           <Link className="botao secundario" to={`/orcamentos/${p.orcamento_id}`}>Orçamento {p.orcamento.numero}</Link>
           {podeEscrever && !encerrado && <button className="secundario perigo" onClick={() => setCancelar(true)}>Cancelar pedido</button>}
+          {podeEscrever && <button className="secundario perigo" onClick={() => setExcluir(true)}><Trash2 size={15} /> Excluir</button>}
           {podeEscrever && proxima && p.status !== 'cancelado' && (
             <button onClick={() => andamento({ status: proxima.chave })}>{ETAPAS_PEDIDO[idx].acao} →</button>
           )}
@@ -347,6 +349,7 @@ export function PedidoDetalhe() {
         </aside>
       </div>
 
+      {excluir && <ExcluirModal pedidoId={p.id} aoFechar={() => setExcluir(false)} />}
       {cancelar && (
         <CancelarModal
           aoFechar={() => setCancelar(false)}
@@ -422,6 +425,92 @@ function PrevisaoModal({ pedido, aoFechar, aoSalvar }: { pedido: Pedido; aoFecha
       }
     >
       <label className="campo"><span>Data</span><input type="date" value={data} onChange={(e) => setData(e.target.value)} /></label>
+    </Modal>
+  );
+}
+
+interface ResumoExclusao {
+  pedido: { numero: string; cliente_nome: string };
+  receber: { quantidade: number; total_centavos: number };
+  recebimentos: { quantidade: number; total_centavos: number };
+  pagar_vinculado: { quantidade: number; total_centavos: number };
+  custos_producao: { quantidade: number; total_centavos: number };
+}
+
+/** Exclusão definitiva: mostra tudo o que vai junto antes de confirmar. */
+function ExcluirModal({ pedidoId, aoFechar }: { pedidoId: number; aoFechar: () => void }) {
+  const navegar = useNavigate();
+  const [r, setR] = useState<ResumoExclusao | null>(null);
+  const [ciente, setCiente] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  useEffect(() => {
+    api.get<ResumoExclusao>(`/pedidos/${pedidoId}/exclusao`).then(setR).catch((e) => setErro(e instanceof ErroApi ? e.message : 'Erro.'));
+  }, [pedidoId]);
+
+  const temFinanceiro = !!r && r.receber.quantidade > 0;
+  async function confirmar() {
+    setEnviando(true);
+    try {
+      const res = await api.delete<{ orcamento_id: number }>(`/pedidos/${pedidoId}`, { confirmo: true });
+      avisar(`Pedido ${r?.pedido.numero} excluído.`);
+      navegar(`/pedidos`, { replace: true });
+      void res;
+    } catch (e) {
+      setErro(e instanceof ErroApi ? e.message : 'Erro ao excluir.');
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <Modal
+      titulo={r ? `Excluir pedido ${r.pedido.numero}?` : 'Excluir pedido'}
+      aoFechar={aoFechar}
+      rodape={
+        <>
+          <span className="espaco" />
+          <button type="button" className="secundario" onClick={aoFechar}>Voltar</button>
+          <button type="button" className="perigo-cheio" disabled={!r || (temFinanceiro && !ciente) || enviando} onClick={confirmar}>
+            <Trash2 size={15} /> {temFinanceiro ? 'Excluir pedido e lançamentos' : 'Excluir pedido'}
+          </button>
+        </>
+      }
+    >
+      {erro && <div className="aviso erro">{erro}</div>}
+      {!r ? (
+        !erro && <p className="suave">Verificando o que está ligado a este pedido…</p>
+      ) : (
+        <>
+          <p>O pedido de <strong>{r.pedido.cliente_nome}</strong> será apagado de vez. Esta ação não pode ser desfeita.</p>
+          {temFinanceiro ? (
+            <div className="aviso alerta" style={{ display: 'grid', gap: '0.35rem' }}>
+              <strong className="icone-texto"><TriangleExclamationPoint size={16} /> Este pedido tem lançamentos no contas a receber</strong>
+              <span>
+                {r.receber.quantidade} {r.receber.quantidade === 1 ? 'conta' : 'contas'} a receber, somando <b>{dinheiro(r.receber.total_centavos)}</b>, serão excluídas junto.
+              </span>
+              {r.recebimentos.quantidade > 0 && (
+                <span>
+                  Isso inclui <b>{dinheiro(r.recebimentos.total_centavos)}</b> já recebidos ({r.recebimentos.quantidade} {r.recebimentos.quantidade === 1 ? 'recebimento' : 'recebimentos'}): o saldo das contas bancárias vai diminuir nesse valor.
+                </span>
+              )}
+            </div>
+          ) : (
+            <p className="suave">Não há contas a receber ligadas a este pedido.</p>
+          )}
+          <ul className="lista-exclusao">
+            <li>Parcelas, histórico e etapas do pedido</li>
+            {r.custos_producao.quantidade > 0 && <li>{r.custos_producao.quantidade} lançamentos de custos da produção ({dinheiro(r.custos_producao.total_centavos)})</li>}
+            {r.pagar_vinculado.quantidade > 0 && (
+              <li>{r.pagar_vinculado.quantidade} {r.pagar_vinculado.quantidade === 1 ? 'conta a pagar continua' : 'contas a pagar continuam'} no financeiro ({dinheiro(r.pagar_vinculado.total_centavos)}), só sem o vínculo com o pedido</li>
+            )}
+            <li>O orçamento volta para “enviado” e pode ser aprovado de novo</li>
+          </ul>
+          <p className="suave pequeno">Uma cópia de tudo fica guardada no histórico de alterações (auditoria).</p>
+          {temFinanceiro && (
+            <label className="check-inline"><input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.target.checked)} /> Entendi: excluir o pedido e todos os lançamentos de contas a receber dele.</label>
+          )}
+        </>
+      )}
     </Modal>
   );
 }

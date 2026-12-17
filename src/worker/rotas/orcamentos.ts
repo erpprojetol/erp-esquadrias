@@ -7,6 +7,7 @@ import { ErroNegocio } from '../lib/crud';
 import { calcularTotais, custoTipologia, precoComMarkup } from '../lib/precificacao';
 import { lerConfiguracoes } from './configuracoes';
 import { receberDasParcelas } from '../lib/financeiro';
+import { opsExcluirPedido, resumoExclusao, verificarPermissaoExclusao } from '../lib/exclusao';
 import { hojeBR, somarDias } from '../lib/datas';
 import { descreverCondicao, gerarParcelas, preverEntrega, type Condicao, type Prazo } from '../lib/condicoes';
 
@@ -363,6 +364,36 @@ export const rotasOrcamentos = new Hono<AppEnv>()
   })
 
   // ---------- Situação ----------
+  /** O que será apagado junto com o orçamento (para o aviso antes de excluir). */
+  .get('/:id{[0-9]+}/exclusao', async (c) => c.json(await resumoExclusaoOrcamento(c.env.DB, Number(c.req.param('id')))))
+
+  /** Exclui o orçamento e os itens. Se ele já virou pedido, o pedido vai junto (com as contas a receber). */
+  .delete('/:id{[0-9]+}', async (c) => {
+    const id = Number(c.req.param('id'));
+    z.object({ confirmo: z.literal(true) }).parse(await c.req.json().catch(() => ({})));
+    const db = c.env.DB;
+    const u = c.get('usuario');
+    const r = await resumoExclusaoOrcamento(db, id);
+    const orc = await db.prepare('SELECT * FROM orcamentos WHERE id = ?').bind(id).first();
+    const itens = await db.prepare('SELECT * FROM orcamento_itens WHERE orcamento_id = ?').bind(id).all();
+    let pedido: Awaited<ReturnType<typeof opsExcluirPedido>> | null = null;
+    if (r.pedido) {
+      verificarPermissaoExclusao(u, r.pedido);
+      pedido = await opsExcluirPedido(db, r.pedido.pedido.id);
+    }
+    await db.batch([
+      registrarAuditoria(db, u, c.req.raw, {
+        acao: 'excluir', entidade: 'orcamentos', entidadeId: id,
+        antes: { orcamento: orc, itens: itens.results, pedido: pedido?.snapshot ?? null },
+      }),
+      ...(pedido?.ops ?? []),
+      db.prepare('UPDATE orcamentos SET origem_id = NULL WHERE origem_id = ?').bind(id),
+      db.prepare('DELETE FROM orcamento_itens WHERE orcamento_id = ?').bind(id),
+      db.prepare('DELETE FROM orcamentos WHERE id = ?').bind(id),
+    ]);
+    return c.json({ ok: true });
+  })
+
   .post('/:id{[0-9]+}/situacao', async (c) => {
     const id = Number(c.req.param('id'));
     const { status, motivo } = z
@@ -492,3 +523,16 @@ export const rotasOrcamentos = new Hono<AppEnv>()
     ]);
     return c.json({ pedido_id: pid }, 201);
   });
+
+async function resumoExclusaoOrcamento(db: D1Database, id: number) {
+  const o = await db
+    .prepare('SELECT o.id, o.seq, o.ano, o.revisao, o.status, c.nome AS cliente_nome, (SELECT COUNT(*) FROM orcamento_itens i WHERE i.orcamento_id = o.id) AS itens FROM orcamentos o JOIN clientes c ON c.id = o.cliente_id WHERE o.id = ?')
+    .bind(id)
+    .first<{ id: number; seq: number; ano: number; revisao: number; status: string; cliente_nome: string; itens: number }>();
+  if (!o) throw new ErroNegocio(404, 'Orçamento não encontrado.');
+  const p = await db.prepare('SELECT id FROM pedidos WHERE orcamento_id = ?').bind(id).first<{ id: number }>();
+  return {
+    orcamento: { numero: numeroOrcamento(o), cliente_nome: o.cliente_nome, status: o.status, itens: o.itens },
+    pedido: p ? await resumoExclusao(db, p.id) : null,
+  };
+}

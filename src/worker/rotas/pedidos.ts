@@ -8,7 +8,7 @@ import { carregarOrcamento } from './orcamentos';
 import { cancelarReceberDoPedido, liberarParcelas } from '../lib/financeiro';
 import { preverEntrega, type Prazo } from '../lib/condicoes';
 import { hojeBR } from '../lib/datas';
-import { pode } from '../permissoes';
+import { opsExcluirPedido, resumoExclusao, verificarPermissaoExclusao } from '../lib/exclusao';
 
 export const ETAPAS_PEDIDO = ['medicao', 'producao', 'pronto', 'instalacao', 'concluido'] as const;
 
@@ -106,34 +106,15 @@ export const rotasPedidos = new Hono<AppEnv>()
     z.object({ confirmo: z.literal(true) }).parse(await c.req.json().catch(() => ({})));
     const db = c.env.DB;
     const u = c.get('usuario');
-    if (!pode(u.perfil, 'pedidos', true)) throw new ErroNegocio(403, 'Sem permissão para excluir pedidos.');
     const r = await resumoExclusao(db, id);
-    if (r.receber.quantidade > 0 && !pode(u.perfil, 'financeiro', true))
-      throw new ErroNegocio(403, 'Este pedido tem contas a receber. Só quem tem acesso ao financeiro pode excluí-lo.');
-
-    const pedido = await db.prepare('SELECT * FROM pedidos WHERE id = ?').bind(id).first<any>();
-    const [parcelas, lancs, baixas, apont] = await Promise.all([
-      db.prepare('SELECT * FROM pedido_parcelas WHERE pedido_id = ?').bind(id).all(),
-      db.prepare(`SELECT * FROM lancamentos WHERE ${SQL_RECEBER_DO_PEDIDO}`).bind(id, id).all(),
-      db.prepare(`SELECT * FROM baixas WHERE lancamento_id IN (SELECT id FROM lancamentos WHERE ${SQL_RECEBER_DO_PEDIDO})`).bind(id, id).all(),
-      db.prepare('SELECT * FROM producao_custos WHERE pedido_id = ?').bind(id).all(),
-    ]);
-    const lancIds = `SELECT id FROM lancamentos WHERE ${SQL_RECEBER_DO_PEDIDO}`;
+    verificarPermissaoExclusao(u, r);
+    const { orcamento_id, snapshot, ops } = await opsExcluirPedido(db, id);
     await db.batch([
-      registrarAuditoria(db, u, c.req.raw, {
-        acao: 'excluir', entidade: 'pedidos', entidadeId: id,
-        antes: { pedido, parcelas: parcelas.results, lancamentos: lancs.results, baixas: baixas.results, custos_producao: apont.results },
-      }),
-      db.prepare(`DELETE FROM baixas WHERE lancamento_id IN (${lancIds})`).bind(id, id),
-      db.prepare(`DELETE FROM lancamentos WHERE ${SQL_RECEBER_DO_PEDIDO}`).bind(id, id),
-      db.prepare('UPDATE lancamentos SET pedido_id = NULL WHERE pedido_id = ?').bind(id),
-      db.prepare('DELETE FROM producao_custos WHERE pedido_id = ?').bind(id),
-      db.prepare('DELETE FROM pedido_historico WHERE pedido_id = ?').bind(id),
-      db.prepare('DELETE FROM pedido_parcelas WHERE pedido_id = ?').bind(id),
-      db.prepare('DELETE FROM pedidos WHERE id = ?').bind(id),
-      db.prepare("UPDATE orcamentos SET status = 'enviado' WHERE id = ?").bind(pedido.orcamento_id),
+      registrarAuditoria(db, u, c.req.raw, { acao: 'excluir', entidade: 'pedidos', entidadeId: id, antes: snapshot }),
+      ...ops,
+      db.prepare("UPDATE orcamentos SET status = 'enviado' WHERE id = ?").bind(orcamento_id),
     ]);
-    return c.json({ ok: true, orcamento_id: pedido.orcamento_id });
+    return c.json({ ok: true, orcamento_id });
   })
 
   .post('/:id{[0-9]+}/andamento', async (c) => {
@@ -188,26 +169,3 @@ export const rotasPedidos = new Hono<AppEnv>()
     return c.json({ ok: true });
   });
 
-/** Contas a receber nascidas do pedido (pelo vínculo direto ou pelas parcelas). Usa o id duas vezes. */
-const SQL_RECEBER_DO_PEDIDO = `tipo = 'receber' AND (pedido_id = ? OR parcela_pedido_id IN (SELECT id FROM pedido_parcelas WHERE pedido_id = ?))`;
-
-async function resumoExclusao(db: D1Database, id: number) {
-  const pedido = await db
-    .prepare("SELECT p.id, printf('%04d/%d', p.seq, p.ano) AS numero, c.nome AS cliente_nome FROM pedidos p JOIN clientes c ON c.id = p.cliente_id WHERE p.id = ?")
-    .bind(id)
-    .first<{ id: number; numero: string; cliente_nome: string }>();
-  if (!pedido) throw new ErroNegocio(404, 'Pedido não encontrado.');
-  const [rec, baixas, pagar, apont] = await Promise.all([
-    db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(valor_centavos), 0) AS total FROM lancamentos WHERE ${SQL_RECEBER_DO_PEDIDO}`).bind(id, id).first<{ n: number; total: number }>(),
-    db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN estornado = 0 THEN valor_centavos END), 0) AS total FROM baixas WHERE lancamento_id IN (SELECT id FROM lancamentos WHERE ${SQL_RECEBER_DO_PEDIDO})`).bind(id, id).first<{ n: number; total: number }>(),
-    db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(valor_centavos), 0) AS total FROM lancamentos WHERE tipo = 'pagar' AND pedido_id = ?").bind(id).first<{ n: number; total: number }>(),
-    db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(valor_total_centavos), 0) AS total FROM producao_custos WHERE pedido_id = ? AND removido = 0').bind(id).first<{ n: number; total: number }>(),
-  ]);
-  return {
-    pedido,
-    receber: { quantidade: rec!.n, total_centavos: rec!.total },
-    recebimentos: { quantidade: baixas!.n, total_centavos: baixas!.total },
-    pagar_vinculado: { quantidade: pagar!.n, total_centavos: pagar!.total },
-    custos_producao: { quantidade: apont!.n, total_centavos: apont!.total },
-  };
-}

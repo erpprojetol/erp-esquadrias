@@ -4,6 +4,9 @@ import { api, ErroApi } from '../../api';
 import { useEu } from '../../App';
 import { centavosParaTexto, dinheiro, lerDinheiro, lerNumero, numero, numeroParaTexto, ROTULOS } from '../../formato';
 import { dataBR, Modal, STATUS_ORCAMENTO } from '../../componentes/Modal';
+import { avisar } from '../../componentes/Toast';
+import { DetalhesExclusaoPedido, type ResumoExclusao } from './Pedidos';
+import { Trash2 } from 'lucide-react';
 
 export interface Totais {
   custo_centavos: number;
@@ -89,6 +92,7 @@ export function Orcamento() {
   const [itemAberto, setItemAberto] = useState<ItemOrc | 'novo' | null>(null);
   const [aprovar, setAprovar] = useState(false);
   const [recusar, setRecusar] = useState(false);
+  const [excluir, setExcluir] = useState(false);
   const [dadosAbertos, setDadosAbertos] = useState(false);
 
   const carregar = () => api.get<Orc>(`/orcamentos/${id}`).then(setOrc);
@@ -141,6 +145,7 @@ export function Orcamento() {
             </button>
           )}
           {podeEscrever && ['recusado', 'cancelado'].includes(orc.status) && <button className="secundario" onClick={() => situacao('rascunho')}>Reabrir</button>}
+          {podeEscrever && <button className="secundario perigo" onClick={() => setExcluir(true)}><Trash2 size={15} /> Excluir</button>}
           {editavel && <button onClick={() => setAprovar(true)} disabled={!orc.itens.length}>Aprovar e gerar pedido</button>}
           {orc.pedido_id && <Link className="botao" to={`/pedidos/${orc.pedido_id}`}>Ver pedido →</Link>}
         </div>
@@ -265,6 +270,7 @@ export function Orcamento() {
           aoConfirmar={(motivo) => acao(async () => { setOrc(await api.post<Orc>(`/orcamentos/${id}/situacao`, { status: 'recusado', motivo })); setRecusar(false); })}
         />
       )}
+      {excluir && <ExcluirOrcamentoModal orcamentoId={orc.id} aoFechar={() => setExcluir(false)} />}
     </>
   );
 }
@@ -655,6 +661,66 @@ function RecusarModal({ aoFechar, aoConfirmar }: { aoFechar: () => void; aoConfi
         {sugestoes.map((s) => <button key={s} type="button" className={`chip ${motivo === s ? 'ativa' : ''}`} onClick={() => setMotivo(s)}>{s}</button>)}
       </div>
       <label className="campo"><span>Motivo</span><textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} maxLength={500} /></label>
+    </Modal>
+  );
+}
+
+/** Exclusão do orçamento; se ele já virou pedido, mostra o que vai junto. */
+function ExcluirOrcamentoModal({ orcamentoId, aoFechar }: { orcamentoId: number; aoFechar: () => void }) {
+  const navegar = useNavigate();
+  const [r, setR] = useState<{ orcamento: { numero: string; cliente_nome: string; itens: number }; pedido: ResumoExclusao | null } | null>(null);
+  const [ciente, setCiente] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  useEffect(() => {
+    api.get<typeof r>(`/orcamentos/${orcamentoId}/exclusao`).then(setR).catch((e) => setErro(e instanceof ErroApi ? e.message : 'Erro.'));
+  }, [orcamentoId]);
+  const precisaCiente = !!r?.pedido;
+  async function confirmar() {
+    setEnviando(true);
+    try {
+      await api.delete(`/orcamentos/${orcamentoId}`, { confirmo: true });
+      avisar(`Orçamento ${r?.orcamento.numero} excluído.`);
+      navegar('/orcamentos', { replace: true });
+    } catch (e) {
+      setErro(e instanceof ErroApi ? e.message : 'Erro ao excluir.');
+      setEnviando(false);
+    }
+  }
+  return (
+    <Modal
+      titulo={r ? `Excluir orçamento ${r.orcamento.numero}?` : 'Excluir orçamento'}
+      aoFechar={aoFechar}
+      rodape={
+        <>
+          <span className="espaco" />
+          <button type="button" className="secundario" onClick={aoFechar}>Voltar</button>
+          <button type="button" className="perigo-cheio" disabled={!r || (precisaCiente && !ciente) || enviando} onClick={confirmar}>
+            <Trash2 size={15} /> {r?.pedido ? 'Excluir orçamento e pedido' : 'Excluir orçamento'}
+          </button>
+        </>
+      }
+    >
+      {erro && <div className="aviso erro">{erro}</div>}
+      {!r ? (
+        !erro && <p className="suave">Verificando o que está ligado a este orçamento…</p>
+      ) : (
+        <>
+          <p>
+            O orçamento de <strong>{r.orcamento.cliente_nome}</strong>, com {r.orcamento.itens} {r.orcamento.itens === 1 ? 'item' : 'itens'}, será apagado de vez. Esta ação não pode ser desfeita.
+          </p>
+          {r.pedido ? (
+            <>
+              <div className="aviso info"><span>Este orçamento já foi aprovado e virou o pedido <strong>{r.pedido.pedido.numero}</strong>. O pedido também será excluído.</span></div>
+              <DetalhesExclusaoPedido r={r.pedido} doOrcamento />
+            </>
+          ) : null}
+          <p className="suave pequeno">Uma cópia de tudo fica guardada no histórico de alterações (auditoria).</p>
+          {precisaCiente && (
+            <label className="check-inline"><input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.target.checked)} /> Entendi: excluir o orçamento, o pedido{r.pedido!.receber.quantidade > 0 ? ' e as contas a receber dele' : ''}.</label>
+          )}
+        </>
+      )}
     </Modal>
   );
 }

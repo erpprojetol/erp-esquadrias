@@ -429,7 +429,7 @@ function PrevisaoModal({ pedido, aoFechar, aoSalvar }: { pedido: Pedido; aoFecha
   );
 }
 
-interface ResumoExclusao {
+export interface ResumoExclusao {
   pedido: { numero: string; cliente_nome: string };
   receber: { quantidade: number; total_centavos: number };
   recebimentos: { quantidade: number; total_centavos: number };
@@ -482,6 +482,22 @@ function ExcluirModal({ pedidoId, aoFechar }: { pedidoId: number; aoFechar: () =
       ) : (
         <>
           <p>O pedido de <strong>{r.pedido.cliente_nome}</strong> será apagado de vez. Esta ação não pode ser desfeita.</p>
+          <DetalhesExclusaoPedido r={r} />
+          <p className="suave pequeno">Uma cópia de tudo fica guardada no histórico de alterações (auditoria).</p>
+          {temFinanceiro && (
+            <label className="check-inline"><input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.target.checked)} /> Entendi: excluir o pedido e todos os lançamentos de contas a receber dele.</label>
+          )}
+        </>
+      )}
+    </Modal>
+  );
+}
+
+/** Aviso do que vai junto ao excluir um pedido (usado também na exclusão do orçamento). */
+export function DetalhesExclusaoPedido({ r, doOrcamento }: { r: ResumoExclusao; doOrcamento?: boolean }) {
+  const temFinanceiro = r.receber.quantidade > 0;
+  return (
+    <>
           {temFinanceiro ? (
             <div className="aviso alerta" style={{ display: 'grid', gap: '0.35rem' }}>
               <strong className="icone-texto"><TriangleExclamationPoint size={16} /> Este pedido tem lançamentos no contas a receber</strong>
@@ -498,19 +514,13 @@ function ExcluirModal({ pedidoId, aoFechar }: { pedidoId: number; aoFechar: () =
             <p className="suave">Não há contas a receber ligadas a este pedido.</p>
           )}
           <ul className="lista-exclusao">
-            <li>Parcelas, histórico e etapas do pedido</li>
+            <li>{doOrcamento ? `O pedido ${r.pedido.numero}, com parcelas, histórico e etapas` : 'Parcelas, histórico e etapas do pedido'}</li>
             {r.custos_producao.quantidade > 0 && <li>{r.custos_producao.quantidade} lançamentos de custos da produção ({dinheiro(r.custos_producao.total_centavos)})</li>}
             {r.pagar_vinculado.quantidade > 0 && (
               <li>{r.pagar_vinculado.quantidade} {r.pagar_vinculado.quantidade === 1 ? 'conta a pagar continua' : 'contas a pagar continuam'} no financeiro ({dinheiro(r.pagar_vinculado.total_centavos)}), só sem o vínculo com o pedido</li>
             )}
-            <li>O orçamento volta para “enviado” e pode ser aprovado de novo</li>
+            {!doOrcamento && <li>O orçamento volta para “enviado” e pode ser aprovado de novo</li>}
           </ul>
-          <p className="suave pequeno">Uma cópia de tudo fica guardada no histórico de alterações (auditoria).</p>
-          {temFinanceiro && (
-            <label className="check-inline"><input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.target.checked)} /> Entendi: excluir o pedido e todos os lançamentos de contas a receber dele.</label>
-          )}
-        </>
-      )}
-    </Modal>
+    </>
   );
 }

@@ -68,6 +68,7 @@ export interface Orc {
   condicao_nome: string | null;
   prazo_nome: string | null;
   parcelas_sugeridas: { descricao: string; valor_centavos: number; gatilho: string; vencimento: string | null }[];
+  vencimentos_personalizados?: boolean;
   previsao_sugerida: string | null;
   observacoes: string | null;
   observacoes_internas: string | null;
@@ -253,7 +254,7 @@ export function Orcamento() {
               <h3>{orc.condicao_nome}</h3>
               {orc.parcelas_sugeridas.map((pc, k) => (
                 <div key={k} className="linha-total">
-                  <span>{pc.descricao}<small className="linha2">{pc.vencimento ? (pc.gatilho === 'aprovacao' ? 'na aprovação' : `se aprovado hoje: ${dataBR(pc.vencimento)}`) : pc.gatilho === 'entrega' ? 'na entrega' : 'após a instalação'}</small></span>
+                  <span>{pc.descricao}<small className="linha2">{pc.vencimento ? (pc.gatilho === 'aprovacao' ? 'na aprovação' : orc.vencimentos_personalizados ? `vence em ${dataBR(pc.vencimento)}` : `se aprovado hoje: ${dataBR(pc.vencimento)}`) : pc.gatilho === 'entrega' ? 'na entrega' : 'após a instalação'}</small></span>
                   <span>{dinheiro(pc.valor_centavos)}</span>
                 </div>
               ))}
@@ -315,6 +316,15 @@ function DadosOrcamento({ orc, cores, condicoes, prazos, editavel, aoSalvar }: {
     observacoes_internas: orc.observacoes_internas ?? '',
     vendedor_id: orc.vendedor_id ? String(orc.vendedor_id) : '',
   });
+  // Parcelas da condição escolhida, com as datas que o usuário pode trocar.
+  const [parcelas, setParcelas] = useState<Orc['parcelas_sugeridas']>(orc.parcelas_sugeridas);
+  const [datasMexidas, setDatasMexidas] = useState(false);
+  useEffect(() => {
+    if (!f.condicao_pagamento_id) return setParcelas([]);
+    if (Number(f.condicao_pagamento_id) === orc.condicao_pagamento_id) return setParcelas(orc.parcelas_sugeridas);
+    api.post<Orc['parcelas_sugeridas']>(`/orcamentos/${orc.id}/simular-parcelas`, { condicao_pagamento_id: Number(f.condicao_pagamento_id) }).then((p) => { setParcelas(p); setDatasMexidas(false); }).catch(() => setParcelas([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [f.condicao_pagamento_id]);
   const [vendedores, setVendedores] = useState<{ id: number; nome: string; comissao_percentual: number }[]>([]);
   useEffect(() => {
     api.get<typeof vendedores>('/orcamentos/vendedores').then(setVendedores).catch(() => {});
@@ -346,6 +356,7 @@ function DadosOrcamento({ orc, cores, condicoes, prazos, editavel, aoSalvar }: {
           observacoes: f.observacoes,
           observacoes_internas: f.observacoes_internas,
           ...(f.vendedor_id ? { vendedor_id: Number(f.vendedor_id) } : {}),
+          ...(datasMexidas ? { vencimentos: parcelas.map((p) => (p.gatilho === 'data' ? p.vencimento : null)) } : {}),
         }),
       );
     } catch (err) {
@@ -379,6 +390,46 @@ function DadosOrcamento({ orc, cores, condicoes, prazos, editavel, aoSalvar }: {
           </select>
           <small>As parcelas são geradas automaticamente na aprovação.</small>
         </label>
+        {parcelas.some((p) => p.gatilho === 'data') && (
+          <div className="campo inteira datas-parcelas">
+            <span>Datas das parcelas <small className="suave">(sugeridas pela condição; toque para trocar)</small></span>
+            <div className="lista-datas">
+              {parcelas.map((p, k) => (
+                <div key={k} className="data-parcela">
+                  <span className="dp-desc">{p.descricao}</span>
+                  <strong>{dinheiro(p.valor_centavos)}</strong>
+                  {p.gatilho === 'data' ? (
+                    <input
+                      type="date"
+                      value={p.vencimento ?? ''}
+                      onChange={(e) => {
+                        setParcelas(parcelas.map((x, i) => (i === k ? { ...x, vencimento: e.target.value || null } : x)));
+                        setDatasMexidas(true);
+                      }}
+                      aria-label={`Vencimento de ${p.descricao}`}
+                    />
+                  ) : (
+                    <span className="suave">{p.gatilho === 'aprovacao' ? 'na aprovação' : p.gatilho === 'entrega' ? 'na entrega' : 'após a instalação'}</span>
+                  )}
+                </div>
+              ))}
+            </div>
+            {(datasMexidas || orc.vencimentos_personalizados) && (
+              <button
+                type="button"
+                className="link-acao"
+                onClick={() =>
+                  api.post<Orc['parcelas_sugeridas']>(`/orcamentos/${orc.id}/simular-parcelas`, { condicao_pagamento_id: Number(f.condicao_pagamento_id) }).then((p) => {
+                    setParcelas(p);
+                    setDatasMexidas(true);
+                  })
+                }
+              >
+                Voltar às datas sugeridas
+              </button>
+            )}
+          </div>
+        )}
         <label className="campo metade">
           <span>Prazo de entrega</span>
           <select value={f.prazo_entrega_id} onChange={set('prazo_entrega_id')}>

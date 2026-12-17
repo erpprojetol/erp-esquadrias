@@ -79,6 +79,7 @@ export const rotasPublico = new Hono<AppEnv>()
       condicao_nome: o.condicao_nome,
       condicoes_pagamento: o.condicoes_pagamento,
       parcelas_sugeridas: o.parcelas_sugeridas,
+      vencimentos_personalizados: o.vencimentos_personalizados,
       prazo_entrega: o.prazo_entrega,
       previsao_sugerida: o.previsao_sugerida,
       observacoes: o.observacoes,

@@ -209,3 +209,4 @@ Ideias levantadas a partir de outros ERPs do setor:
 - **Aviso de novidades** ilustrado (`componentes/Novidades.tsx`): aparece uma vez para cada usuário (`usuarios.novidades_vistas`, migração 0011). Para anunciar novidades futuras, edite a lista e troque `VERSAO_NOVIDADES`. Usuário novo vê o tutorial, não o aviso. Pode ser reaberto no menu do usuário.
 - **Dados da empresa na proposta** (migração 0012, editáveis em Configurações → Padrões): razão social, CNPJ, IE, endereço, telefone e e-mail no cabeçalho da proposta (tela, PDF e link do cliente) e no rodapé do relatório de contas.
 - Regras de celular valem só na tela (`@media screen`), para não afetar a impressão/PDF.
+- **Datas das parcelas no orçamento** (migração 0013, `orcamentos.vencimentos_json`): ao escolher a condição (ex.: 3x), o orçamento mostra cada parcela com a data sugerida e permite trocar; as datas vão para a proposta, para o link do cliente e para as contas a receber na aprovação.

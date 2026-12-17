@@ -68,6 +68,8 @@ const esquemaCabecalho = z
     observacoes: txt(2000),
     observacoes_internas: txt(2000),
     vendedor_id: z.number().int().positive().optional(),
+    /** Datas escolhidas para as parcelas com data, na ordem das parcelas (null = usa a sugerida). */
+    vencimentos: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable()).max(60).nullish(),
   })
   .strict();
 
@@ -137,9 +139,22 @@ export async function carregarOrcamento(db: D1Database, id: number) {
     itens,
     totais,
     /** Parcelas e previsão considerando aprovação hoje (usadas na proposta e na aprovação). */
-    parcelas_sugeridas: cond ? gerarParcelas(cond, totais.total_centavos, hoje) : [],
+    parcelas_sugeridas: cond ? aplicarVencimentos(gerarParcelas(cond, totais.total_centavos, hoje), orc.vencimentos_json) : [],
+    vencimentos_personalizados: !!orc.vencimentos_json,
     previsao_sugerida: prazo ? preverEntrega(prazo, hoje) : null,
   };
+}
+
+/** Troca as datas sugeridas pelas escolhidas no orçamento (só nas parcelas com data). */
+function aplicarVencimentos<T extends { gatilho: string; vencimento: string | null }>(parcelas: T[], json: string | null | undefined): T[] {
+  if (!json) return parcelas;
+  let datas: (string | null)[] = [];
+  try {
+    datas = JSON.parse(json);
+  } catch {
+    return parcelas;
+  }
+  return parcelas.map((p, i) => (p.gatilho === 'data' && datas[i] ? { ...p, vencimento: datas[i] } : p));
 }
 
 /** Mantém os textos da proposta coerentes com a condição e o prazo escolhidos. */
@@ -256,6 +271,16 @@ export const rotasOrcamentos = new Hono<AppEnv>()
     return c.json(novo, 201);
   })
 
+  /** Prévia das parcelas de uma condição para o total do orçamento (para escolher as datas antes de salvar). */
+  .post('/:id{[0-9]+}/simular-parcelas', async (c) => {
+    const { condicao_pagamento_id } = z.object({ condicao_pagamento_id: z.number().int().positive() }).parse(await c.req.json());
+    const db = c.env.DB;
+    const orc = await carregarOrcamento(db, Number(c.req.param('id')));
+    const cond = await db.prepare('SELECT * FROM condicoes_pagamento WHERE id = ?').bind(condicao_pagamento_id).first<Condicao>();
+    if (!cond) throw new ErroNegocio(404, 'Condição de pagamento não encontrada.');
+    return c.json(gerarParcelas(cond, orc.totais.total_centavos, hojeBR()));
+  })
+
   /** Usuários que podem ser escolhidos como vendedor (com o % de comissão de cada um). */
   .get('/vendedores', async (c) => {
     const { results } = await c.env.DB.prepare(
@@ -275,7 +300,13 @@ export const rotasOrcamentos = new Hono<AppEnv>()
     const entrada = esquemaCabecalho.parse(await c.req.json());
     if (entrada.vendedor_id && !(await db.prepare('SELECT id FROM usuarios WHERE id = ? AND ativo = 1').bind(entrada.vendedor_id).first()))
       throw new ErroNegocio(400, 'Vendedor não encontrado.');
-    const d = { ...entrada, ...(await textosCondicao(db, entrada.condicao_pagamento_id, entrada.prazo_entrega_id)) };
+    const { vencimentos, ...resto } = entrada;
+    // Trocou a condição sem mandar datas: volta para as datas sugeridas.
+    const vencimentos_json =
+      vencimentos === undefined
+        ? resto.condicao_pagamento_id === antes.condicao_pagamento_id ? antes.vencimentos_json ?? null : null
+        : vencimentos && vencimentos.some(Boolean) ? JSON.stringify(vencimentos) : null;
+    const d = { ...resto, vencimentos_json, ...(await textosCondicao(db, resto.condicao_pagamento_id, resto.prazo_entrega_id)) };
     const cols = Object.keys(d) as (keyof typeof d)[];
     const ops = [
       db.prepare(`UPDATE orcamentos SET ${cols.map((k) => `${k} = ?`).join(', ')}, atualizado_em = ${AGORA} WHERE id = ?`).bind(...cols.map((k) => d[k]), id),

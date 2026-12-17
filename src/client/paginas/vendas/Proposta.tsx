@@ -52,6 +52,7 @@ export interface DadosProposta {
   condicao_nome: string | null;
   condicoes_pagamento: string | null;
   parcelas_sugeridas: Orc['parcelas_sugeridas'];
+  vencimentos_personalizados?: boolean;
   prazo_entrega: string | null;
   observacoes: string | null;
 }
@@ -149,7 +150,7 @@ export function DocumentoProposta({ p, empresa, semAssinatura }: { p: DadosPropo
               {p.parcelas_sugeridas.map((pc, k) => (
                 <li key={k}>
                   {pc.descricao}: <strong>{dinheiro(pc.valor_centavos)}</strong>{' '}
-                  {pc.gatilho === 'aprovacao' ? 'na aprovação' : pc.gatilho === 'entrega' ? 'na entrega' : pc.gatilho === 'instalacao' ? 'após a instalação' : pc.vencimento ? `em ${Math.round((new Date(pc.vencimento + 'T12:00:00').getTime() - new Date(new Date().toLocaleDateString('en-CA') + 'T12:00:00').getTime()) / 86_400_000)} dias` : ''}
+                  {pc.gatilho === 'aprovacao' ? 'na aprovação' : pc.gatilho === 'entrega' ? 'na entrega' : pc.gatilho === 'instalacao' ? 'após a instalação' : pc.vencimento && p.vencimentos_personalizados ? `em ${dataBR(pc.vencimento)}` : pc.vencimento ? `em ${Math.round((new Date(pc.vencimento + 'T12:00:00').getTime() - new Date(new Date().toLocaleDateString('en-CA') + 'T12:00:00').getTime()) / 86_400_000)} dias` : ''}
                 </li>
               ))}
             </ul>

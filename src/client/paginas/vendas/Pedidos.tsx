@@ -92,6 +92,7 @@ export function Pedidos() {
           <h1>Produção</h1>
           <p className="sub">{podeMover ? 'Arraste os cartões para mudar a etapa.' : 'Andamento de cada pedido.'} Pedidos nascem da aprovação de um orçamento.</p>
         </div>
+        <Link className="botao secundario" to="/pedidos/excluidos"><Trash2 size={15} /> Excluídos</Link>
       </div>
       <div className="barra-ferramentas">
         <div className="campo-icone">

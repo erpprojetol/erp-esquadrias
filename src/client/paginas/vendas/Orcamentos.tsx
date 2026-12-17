@@ -62,7 +62,10 @@ export function Orcamentos() {
           <h1>Orçamentos</h1>
           <p className="sub">Monte o orçamento com as tipologias e gere o pedido na aprovação.</p>
         </div>
-        {eu.permissoes.pedidos === 'escrita' && <button onClick={() => setNovo(true)}><Plus size={16} /> Novo orçamento</button>}
+        <div className="acoes">
+          <Link className="botao secundario" to="/pedidos/excluidos">Excluídos</Link>
+          {eu.permissoes.pedidos === 'escrita' && <button onClick={() => setNovo(true)}><Plus size={16} /> Novo orçamento</button>}
+        </div>
       </div>
 
       {!status && enviados.length > 0 && (

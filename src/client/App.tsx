@@ -21,6 +21,7 @@ import { RelatorioContas } from './paginas/financeiro/Relatorio';
 import { Comissoes } from './paginas/financeiro/Comissoes';
 import { Conciliacao } from './paginas/financeiro/Conciliacao';
 import { Vendas } from './paginas/gestao/Vendas';
+import { Excluidos } from './paginas/vendas/Excluidos';
 import { ContasBancarias } from './paginas/financeiro/Contas';
 import { CustoPedido, CustosPedidos } from './paginas/gestao/Custos';
 import { PaginaCustosProducao } from './paginas/gestao/CustosProducao';
@@ -232,6 +233,7 @@ function Casca({ aoSair }: { aoSair: () => void }) {
               <Route path="/financeiro/comissoes" element={<Comissoes />} />
               <Route path="/financeiro/conciliacao" element={<Conciliacao />} />
               <Route path="/vendas" element={<Vendas />} />
+              <Route path="/pedidos/excluidos" element={<Excluidos />} />
               <Route path="/financeiro/contas" element={<ContasBancarias />} />
             </>
           )}

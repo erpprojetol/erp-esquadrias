@@ -26,6 +26,7 @@ export const NAVEGACAO: Comando[] = [
   { id: 'n-ban', titulo: 'Contas bancárias e extrato', icone: Landmark, grupo: 'Ir para', ir: '/financeiro/contas', modulo: 'financeiro' },
   { id: 'n-dre', titulo: 'DRE', icone: TrendingUp, grupo: 'Ir para', ir: '/dre', atalho: 'g d', modulo: 'dre' },
   { id: 'n-cprod', titulo: 'Custos da produção (lançar material, tinta, perfil…)', icone: Coins, grupo: 'Ir para', ir: '/producao/custos', atalho: 'g u', modulo: 'custos' },
+  { id: 'n-lix', titulo: 'Pedidos e orçamentos excluídos (restaurar)', icone: Building, grupo: 'Ir para', ir: '/pedidos/excluidos', modulo: 'pedidos' },
   { id: 'n-ven', titulo: 'Vendas e metas', icone: Target, grupo: 'Ir para', ir: '/vendas', atalho: 'g v', modulo: 'pedidos' },
   { id: 'n-com', titulo: 'Comissões de vendedores', icone: BadgePercent, grupo: 'Ir para', ir: '/financeiro/comissoes', modulo: 'financeiro' },
   { id: 'n-ext', titulo: 'Conciliação bancária (importar extrato OFX)', icone: FileUp, grupo: 'Ir para', ir: '/financeiro/conciliacao', modulo: 'financeiro' },

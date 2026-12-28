@@ -128,6 +128,72 @@ export const rotasFuncionarios = new Hono<AppEnv>()
     return c.json(depois.results[0]);
   })
 
+  /** O que acontece se excluir o funcionário: contas em aberto que somem e pagamentos que ficam. */
+  .get('/:id{[0-9]+}/exclusao', async (c) => {
+    const id = Number(c.req.param('id'));
+    const db = c.env.DB;
+    const f = await db.prepare('SELECT id, nome FROM funcionarios WHERE id = ?').bind(id).first();
+    if (!f) throw new ErroNegocio(404, 'Funcionário não encontrado.');
+    const { results } = await db
+      .prepare(`${SQL_PAGAMENTOS} WHERE v.funcionario_id = ? AND v.cancelado = 0 ORDER BY v.vencimento`)
+      .bind(id)
+      .all<{ pago_centavos: number; saldo_centavos: number }>();
+    return c.json({
+      funcionario: f,
+      abertos: results.filter((l) => l.pago_centavos === 0),
+      pagos: results.filter((l) => l.pago_centavos > 0),
+    });
+  })
+
+  /**
+   * Exclui o funcionário. As contas dele ainda sem pagamento são apagadas (salário automático, vales a pagar, etc.).
+   * O que já foi pago (inteiro ou em parte) continua no financeiro e na DRE, só sem o vínculo com o funcionário.
+   * Cópia completa fica na auditoria.
+   */
+  .delete('/:id{[0-9]+}', async (c) => {
+    const id = Number(c.req.param('id'));
+    const db = c.env.DB;
+    const f = await db.prepare('SELECT * FROM funcionarios WHERE id = ?').bind(id).first<{ nome: string }>();
+    if (!f) throw new ErroNegocio(404, 'Funcionário não encontrado.');
+    const [lancs, itens] = await db.batch([
+      db
+        .prepare(
+          `SELECT l.*, (SELECT COUNT(*) FROM baixas b WHERE b.lancamento_id = l.id) AS n_baixas,
+             (SELECT COALESCE(SUM(b.valor_centavos), 0) FROM baixas b WHERE b.lancamento_id = l.id AND b.estornado = 0) AS pago
+           FROM lancamentos l WHERE l.funcionario_id = ?`,
+        )
+        .bind(id),
+      db.prepare('SELECT * FROM folha_itens WHERE funcionario_id = ?').bind(id),
+    ]);
+    const todos = lancs.results as { id: number; n_baixas: number; pago: number; cancelado: number; descricao: string }[];
+    const apagar = todos.filter((l) => l.n_baixas === 0).map((l) => l.id);
+    const cancelar = todos.filter((l) => l.n_baixas > 0 && l.pago === 0 && !l.cancelado).map((l) => l.id);
+    const lista = (ids: number[]) => ids.map(() => '?').join(',');
+    const ops: D1PreparedStatement[] = [
+      registrarAuditoria(db, c.get('usuario'), c.req.raw, {
+        acao: 'excluir',
+        entidade: 'funcionarios',
+        entidadeId: id,
+        antes: { funcionario: f, lancamentos: todos, folha_itens: itens.results },
+      }),
+    ];
+    if (cancelar.length)
+      ops.push(
+        db
+          .prepare(`UPDATE lancamentos SET cancelado = 1, motivo_cancelamento = 'Funcionário excluído', atualizado_em = ${AGORA} WHERE id IN (${lista(cancelar)})`)
+          .bind(...cancelar),
+      );
+    if (apagar.length) ops.push(db.prepare(`DELETE FROM lancamentos WHERE id IN (${lista(apagar)})`).bind(...apagar));
+    // O que fica (pago ou com histórico de baixas) mantém o nome na descrição, sem o vínculo.
+    ops.push(
+      db.prepare(`UPDATE lancamentos SET funcionario_id = NULL, atualizado_em = ${AGORA} WHERE funcionario_id = ?`).bind(id),
+      db.prepare('DELETE FROM folha_itens WHERE funcionario_id = ?').bind(id),
+      db.prepare('DELETE FROM funcionarios WHERE id = ?').bind(id),
+    );
+    await db.batch(ops);
+    return c.json({ ok: true, apagados: apagar.length, mantidos: todos.length - apagar.length });
+  })
+
   /** Adiantamento (vale) ou outro pagamento avulso ao funcionário: vira conta a pagar. */
   .post('/:id{[0-9]+}/pagamentos', async (c) => {
     const id = Number(c.req.param('id'));

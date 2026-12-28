@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { AlertTriangle, Banknote, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, FileUp, HandCoins, Inbox, Pencil, Plus, UserRound, X } from 'lucide-react';
+import { AlertTriangle, Banknote, Trash2, CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, FileUp, HandCoins, Inbox, Pencil, Plus, UserRound, X } from 'lucide-react';
 import { lerPdfRecibos, normalizarNome, type LeituraRecibos } from '../../recibos';
 import { api, ErroApi } from '../../api';
 import { useEu } from '../../App';
@@ -293,6 +293,8 @@ export function FuncionarioDetalhe() {
   const [quitar, setQuitar] = useState<Pagamento | null>(null);
   const [mudandoVenc, setMudandoVenc] = useState<number | null>(null);
   const [filtro, setFiltro] = useState<'abertos' | 'todos'>('todos');
+  const [excluir, setExcluir] = useState(false);
+  const navegar = useNavigate();
 
   const carregar = () => api.get<typeof f>(`/funcionarios/${id}`).then(setF);
   useEffect(() => {
@@ -336,6 +338,7 @@ export function FuncionarioDetalhe() {
         </div>
         {podeEscrever && (
           <div className="acoes">
+            <button className="secundario perigo" onClick={() => setExcluir(true)}><Trash2 size={15} /> Excluir</button>
             <button className="secundario" onClick={() => setEditar(true)}><Pencil size={15} /> Editar</button>
             {f.ativo === 1 && <Link className="botao" to={`/financeiro/lancamentos?novo=vale&funcionario=${f.id}`}><HandCoins size={15} /> Lançar vale</Link>}
           </div>
@@ -400,8 +403,67 @@ export function FuncionarioDetalhe() {
 
       {editar && <FormFuncionario f={f} aoFechar={() => setEditar(false)} aoSalvar={() => { setEditar(false); carregar(); }} />}
       {novo && <NovoPagamento f={f} natureza={novo} aoFechar={() => setNovo(null)} aoSalvar={() => { setNovo(null); carregar(); }} />}
+      {excluir && <ExcluirFuncionario f={f} aoFechar={() => setExcluir(false)} aoExcluir={() => navegar('/funcionarios')} />}
       {quitar && <QuitarModal p={quitar} aoFechar={() => setQuitar(null)} aoSalvar={() => { setQuitar(null); carregar(); }} />}
     </>
+  );
+}
+
+// ---------------- Excluir funcionário ----------------
+
+function ExcluirFuncionario({ f, aoFechar, aoExcluir }: { f: Funcionario; aoFechar: () => void; aoExcluir: () => void }) {
+  const [d, setD] = useState<{ abertos: Pagamento[]; pagos: Pagamento[] } | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  useEffect(() => {
+    api.get<NonNullable<typeof d>>(`/funcionarios/${f.id}/exclusao`).then(setD).catch((e) => setErro(erroDe(e)));
+  }, [f.id]);
+  async function confirmar() {
+    setEnviando(true);
+    try {
+      await api.delete(`/funcionarios/${f.id}`);
+      avisar(`${f.nome} foi excluído.`);
+      aoExcluir();
+    } catch (e) {
+      setErro(erroDe(e));
+      setEnviando(false);
+    }
+  }
+  const soma = (l: Pagamento[]) => dinheiro(l.reduce((s, p) => s + p.valor_centavos, 0));
+  return (
+    <Modal
+      titulo={`Excluir ${f.nome}?`}
+      aoFechar={aoFechar}
+      rodape={<><span className="espaco" /><button className="secundario" onClick={aoFechar}>Cancelar</button><button className="perigo-cheio" onClick={confirmar} disabled={!d || enviando}><Trash2 size={15} /> {enviando ? 'Excluindo…' : 'Excluir funcionário'}</button></>}
+    >
+      {erro && <div className="aviso erro">{erro}</div>}
+      {!d ? (
+        <p className="suave">Carregando…</p>
+      ) : (
+        <>
+          {!d.abertos.length && !d.pagos.length && <p>Ele não tem nenhum lançamento. O cadastro será apagado.</p>}
+          {d.abertos.length > 0 && (
+            <div className="aviso erro">
+              <AlertTriangle size={16} />
+              <div>
+                <strong>{d.abertos.length} conta(s) em aberto serão apagadas junto ({soma(d.abertos)}):</strong>
+                <ul className="lista-exclusao">{d.abertos.map((p) => <li key={p.id}>{p.descricao} · {dinheiro(p.valor_centavos)}{p.vencimento ? ` · vence ${dataBR(p.vencimento)}` : ''}</li>)}</ul>
+              </div>
+            </div>
+          )}
+          {d.pagos.length > 0 && (
+            <div className="aviso info">
+              <div>
+                <strong>{d.pagos.length} pagamento(s) já feito(s) continuam no financeiro e na DRE ({soma(d.pagos)}).</strong>
+                <ul className="lista-exclusao">{d.pagos.map((p) => <li key={p.id}>{p.descricao} · {dinheiro(p.valor_centavos)}</li>)}</ul>
+                Eles ficam com o nome na descrição, só sem o vínculo com o cadastro.
+              </div>
+            </div>
+          )}
+          <p className="suave pequeno">Se ele só saiu da empresa, prefira <b>Editar → Desligado</b>: o histórico fica guardado e o salário para de ser lançado.</p>
+        </>
+      )}
+    </Modal>
   );
 }
 

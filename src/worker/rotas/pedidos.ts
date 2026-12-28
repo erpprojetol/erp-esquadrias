@@ -59,7 +59,7 @@ export const rotasPedidos = new Hono<AppEnv>()
     const db = c.env.DB;
     const p = await db.prepare(`${SQL_PED} WHERE p.id = ?`).bind(id).first<any>();
     if (!p) throw new ErroNegocio(404, 'Pedido não encontrado.');
-    const [parcelas, historico, orcamento] = await Promise.all([
+    const [parcelas, historico, orcamento, custos] = await Promise.all([
       db
         .prepare(
           `SELECT pp.*, l.id AS lancamento_id, l.situacao, l.pago_centavos, l.vencimento AS vencimento_financeiro
@@ -70,8 +70,20 @@ export const rotasPedidos = new Hono<AppEnv>()
         .all(),
       db.prepare('SELECT * FROM pedido_historico WHERE pedido_id = ? ORDER BY id DESC').bind(id).all(),
       carregarOrcamento(db, p.orcamento_id),
+      // Custo real até agora: custos lançados na produção + contas a pagar ligadas ao pedido.
+      db
+        .prepare(
+          `SELECT
+             (SELECT COALESCE(SUM(valor_total_centavos), 0) FROM producao_custos WHERE pedido_id = ? AND removido = 0) AS producao,
+             (SELECT COALESCE(SUM(valor_centavos), 0) FROM lancamentos WHERE pedido_id = ? AND tipo = 'pagar' AND cancelado = 0) AS compras`,
+        )
+        .bind(id, id)
+        .first<{ producao: number; compras: number }>(),
     ]);
-    return c.json({ ...p, numero: numeroPedido(p), parcelas: parcelas.results, historico: historico.results, orcamento });
+    return c.json({
+      ...p, numero: numeroPedido(p), parcelas: parcelas.results, historico: historico.results, orcamento,
+      custo_producao_centavos: custos!.producao, custo_compras_centavos: custos!.compras,
+    });
   })
 
   .put('/:id{[0-9]+}', async (c) => {

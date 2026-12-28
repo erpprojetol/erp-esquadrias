@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import {
   AppWindow, ArrowDownLeft, ArrowUpRight, ChartColumn, ChevronsUpDown, Columns3, FileText, Keyboard, Landmark, Layers,
-  LayoutDashboard, LogOut, Coins, Sparkles, BadgePercent, FileUp, Target, Menu, X, GraduationCap, UserPlus, KeyRound, Search, Settings, TrendingUp, Users, Wallet,
+  LayoutDashboard, LogOut, Coins, HardHat, Sparkles, BadgePercent, FileUp, Target, Menu, X, GraduationCap, UserPlus, KeyRound, Search, Settings, TrendingUp, Users, Wallet,
 } from 'lucide-react';
 import { api, type Eu } from './api';
 import { Login, type ModoLogin } from './paginas/Login';
@@ -22,6 +22,7 @@ import { Comissoes } from './paginas/financeiro/Comissoes';
 import { Conciliacao } from './paginas/financeiro/Conciliacao';
 import { Vendas } from './paginas/gestao/Vendas';
 import { Excluidos } from './paginas/vendas/Excluidos';
+import { FolhaMes, FuncionarioDetalhe, Funcionarios } from './paginas/financeiro/Funcionarios';
 import { ContasBancarias } from './paginas/financeiro/Contas';
 import { CustoPedido, CustosPedidos } from './paginas/gestao/Custos';
 import { PaginaCustosProducao } from './paginas/gestao/CustosProducao';
@@ -65,6 +66,7 @@ const MENU: { grupo: string; itens: ItemMenu[] }[] = [
       { caminho: '/financeiro/contas', rotulo: 'Contas bancárias', icone: Landmark, modulo: 'financeiro' },
       { caminho: '/financeiro/conciliacao', rotulo: 'Conciliação (extrato)', icone: FileUp, modulo: 'financeiro' },
       { caminho: '/financeiro/comissoes', rotulo: 'Comissões', icone: BadgePercent, modulo: 'financeiro' },
+      { caminho: '/funcionarios', rotulo: 'Funcionários', icone: HardHat, modulo: 'financeiro' },
     ],
   },
   {
@@ -234,6 +236,9 @@ function Casca({ aoSair }: { aoSair: () => void }) {
               <Route path="/financeiro/conciliacao" element={<Conciliacao />} />
               <Route path="/vendas" element={<Vendas />} />
               <Route path="/pedidos/excluidos" element={<Excluidos />} />
+              <Route path="/funcionarios" element={<Funcionarios />} />
+              <Route path="/funcionarios/folha" element={<FolhaMes />} />
+              <Route path="/funcionarios/:id" element={<FuncionarioDetalhe />} />
               <Route path="/financeiro/contas" element={<ContasBancarias />} />
             </>
           )}

@@ -844,3 +844,19 @@ button.whatsapp:hover, a.botao.whatsapp:hover { background: #15803d; }
 .data-parcela > .suave { text-align: right; font-size: 0.85rem; }
 @media screen and (max-width: 560px) { .data-parcela { grid-template-columns: 1fr auto; } .data-parcela input, .data-parcela > .suave { grid-column: span 2; text-align: left; } }
 .datas-parcelas .link-acao { background: none; border: none; padding: 0; margin-top: 0.5rem; color: var(--texto); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; cursor: pointer; }
+.custo-agora .linha-total.destaque strong { font-size: 1.15rem; }
+.barra-custo { height: 8px; background: var(--fundo); border: 1px solid var(--borda); border-radius: 99px; overflow: hidden; margin: 0.3rem 0 0.2rem; }
+.barra-custo i { display: block; height: 100%; background: #16a34a; border-radius: 99px; transition: width 0.3s; }
+.barra-custo i.alerta { background: #d97706; }
+.barra-custo i.negativa { background: #dc2626; }
+
+/* Funcionários e folha */
+.folha-tabela input.valor { width: 110px; text-align: right; }
+.resumo-folha { display: flex; flex-wrap: wrap; gap: 1rem 2rem; align-items: center; }
+.resumo-folha > div { display: grid; }
+.resumo-folha span { font-size: 0.78rem; color: var(--suave); }
+.resumo-folha strong { font-size: 1.15rem; }
+.resumo-folha .total strong { font-size: 1.4rem; }
+.resumo-folha button { margin-left: auto; display: inline-flex; align-items: center; gap: 0.35rem; }
+@media screen and (max-width: 640px) { .resumo-folha button { margin-left: 0; width: 100%; justify-content: center; } }
+.grade-campos > .inteira { grid-column: 1 / -1; }

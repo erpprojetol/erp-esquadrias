@@ -21,6 +21,8 @@ interface Pedido {
   previsao_entrega: string | null;
   valor_total_centavos: number;
   custo_orcado_centavos: number;
+  custo_producao_centavos?: number;
+  custo_compras_centavos?: number;
   observacoes: string | null;
   orcamento_id: number;
   criado_em: string;
@@ -285,7 +287,7 @@ export function PedidoDetalhe() {
           </section>
 
           {eu.permissoes.custos && (
-            <CustosDoPedido pedidoId={p.id} podeEditar={eu.permissoes.custos === 'escrita' && p.status !== 'cancelado'} custoOrcado={p.custo_orcado_centavos} />
+            <CustosDoPedido pedidoId={p.id} podeEditar={eu.permissoes.custos === 'escrita' && p.status !== 'cancelado'} custoOrcado={p.custo_orcado_centavos} aoMudar={carregar} />
           )}
 
           <section className="cartao">
@@ -341,12 +343,7 @@ export function PedidoDetalhe() {
             </ul>
             {eu.permissoes.financeiro && <Link className="pequeno" to="/financeiro/receber">Ver no contas a receber →</Link>}
           </section>
-          <section className="cartao">
-            <h2>Custo orçado</h2>
-            <div className="linha-total"><span>Custo</span><span>{dinheiro(p.custo_orcado_centavos)}</span></div>
-            <div className="linha-total"><span>Margem prevista</span><span>{dinheiro(p.valor_total_centavos - p.custo_orcado_centavos)}</span></div>
-            {eu.permissoes.custos && <Link className="pequeno" to={`/custos/${p.id}`}>Ver orçado × realizado →</Link>}
-          </section>
+          {eu.permissoes.custos && <CustoAteAgora p={p} />}
         </aside>
       </div>
 
@@ -523,5 +520,29 @@ export function DetalhesExclusaoPedido({ r, doOrcamento }: { r: ResumoExclusao; 
             {!doOrcamento && <li>O orçamento volta para “enviado” e pode ser aprovado de novo</li>}
           </ul>
     </>
+  );
+}
+
+/** Custo real lançado até agora e a margem atual do pedido (atualiza a cada custo lançado). */
+function CustoAteAgora({ p }: { p: Detalhe }) {
+  const real = (p.custo_producao_centavos ?? 0) + (p.custo_compras_centavos ?? 0);
+  const margem = p.valor_total_centavos - real;
+  const pctMargem = p.valor_total_centavos ? (margem / p.valor_total_centavos) * 100 : 0;
+  const pctGasto = p.valor_total_centavos ? Math.min(100, (real / p.valor_total_centavos) * 100) : 0;
+  const passou = p.custo_orcado_centavos > 0 && real > p.custo_orcado_centavos;
+  return (
+    <section className="cartao custo-agora">
+      <h2>Custo e margem</h2>
+      <div className="linha-total"><span>Valor do pedido</span><span>{dinheiro(p.valor_total_centavos)}</span></div>
+      <div className="linha-total destaque"><span>Custo real até agora</span><strong className={passou ? 'texto-erro' : ''}>{dinheiro(real)}</strong></div>
+      <div className="barra-custo" aria-hidden="true"><i style={{ width: `${pctGasto}%` }} className={margem < 0 ? 'negativa' : passou ? 'alerta' : ''} /></div>
+      <small className="suave">
+        {[p.custo_producao_centavos ? `Produção ${dinheiro(p.custo_producao_centavos)}` : null, p.custo_compras_centavos ? `Compras ${dinheiro(p.custo_compras_centavos)}` : null].filter(Boolean).join(' · ') || 'Nenhum custo lançado ainda'}
+      </small>
+      <div className="linha-total destaque-margem"><span>Margem atual</span><span className={margem < 0 ? 'texto-erro' : ''}>{dinheiro(margem)} · {numero(Math.round(pctMargem * 10) / 10)}%</span></div>
+      <div className="linha-total suave"><span>Custo orçado</span><span>{p.custo_orcado_centavos ? dinheiro(p.custo_orcado_centavos) : 'sem composição'}</span></div>
+      {passou && <small className="texto-erro">O custo real já passou do orçado em {dinheiro(real - p.custo_orcado_centavos)}.</small>}
+      <Link className="pequeno" to={`/custos/${p.id}`}>Ver orçado × realizado →</Link>
+    </section>
   );
 }

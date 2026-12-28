@@ -409,7 +409,7 @@ export function FuncionarioDetalhe() {
 
 function ResumoMes({ recarregar }: { recarregar: unknown }) {
   const [mes, setMes] = useState(mesAtual());
-  const [d, setD] = useState<{ contas: Pagamento[]; recibo: { criado_em: string } | null } | null>(null);
+  const [d, setD] = useState<{ contas: Pagamento[]; recibo: { criado_em: string } | null; sem_salario?: { id: number; nome: string; motivo: string }[]; erro_categorias?: string | null } | null>(null);
   useEffect(() => {
     api.get<NonNullable<typeof d>>(`/funcionarios/mes/${mes}`).then(setD).catch(() => setD(null));
   }, [mes, recarregar]);
@@ -442,6 +442,14 @@ function ResumoMes({ recarregar }: { recarregar: unknown }) {
         <div><small>FGTS {etiqueta('fgts')}</small><strong>{dinheiro(soma('fgts'))}</strong><small>{vencGuia ? `vence ${dataBR(vencGuia)}` : '—'}</small></div>
         <div><small>INSS {etiqueta('inss')}</small><strong>{dinheiro(soma('inss'))}</strong><small>{vencGuia ? `vence ${dataBR(vencGuia)}` : '—'}</small></div>
       </div>
+      {d.erro_categorias && <div className="aviso erro" style={{ marginTop: '0.8rem' }}><AlertTriangle size={15} /> <span>{d.erro_categorias} Sem elas o salário não é lançado nem entra na DRE.</span></div>}
+      {!!d.sem_salario?.length && (
+        <div className="aviso" style={{ marginTop: '0.8rem' }}>
+          <AlertTriangle size={15} />
+          <span>Sem salário lançado em {rotuloMes(mes)}: {d.sem_salario.map((f) => `${f.nome} (${f.motivo})`).join('; ')}.</span>
+        </div>
+      )}
+      <p className="suave pequeno" style={{ margin: '0.6rem 0 0' }}>Os salários entram na DRE no mês deles (modo Competência), mesmo antes de pagar. No modo Caixa só aparecem depois de pagos.</p>
       {!d.recibo && (estimado('fgts') || estimado('inss') || salarios.some((c) => c.origem_pessoal === 'automatico')) && (
         <p className="suave pequeno" style={{ margin: '0.6rem 0 0' }}>
           Os valores saem do salário cadastrado. Quando o contador mandar o PDF dos recibos, <Link to={`/funcionarios/importar?mes=${mes}`}>importe aqui</Link> para acertar horas extras, faltas e as guias.
@@ -501,6 +509,7 @@ export function ImportarRecibos() {
   const [fgts, setFgts] = useState('');
   const [inss, setInss] = useState('');
   const [somarConsignado, setSomarConsignado] = useState(true);
+  const [importarProLabore, setImportarProLabore] = useState(true);
   const [vencSal, setVencSal] = useState('');
   const [vencGuias, setVencGuias] = useState('');
   const [atualizarSalario, setAtualizarSalario] = useState(true);
@@ -517,7 +526,7 @@ export function ImportarRecibos() {
       l.funcionarios.map((r) => {
         const f = casar(r.nome, r.codigo, b.funcionarios, usados);
         if (f) usados.add(f.id);
-        return { escolha: f ? String(f.id) : 'novo', setor: f?.setor ?? (pareceEscritorio(r.funcao) ? 'administrativo' : 'producao'), liquido: centavosParaTexto(r.liquido_centavos) };
+        return { escolha: f ? String(f.id) : 'novo', setor: f?.setor ?? (r.pro_labore || pareceEscritorio(r.funcao) ? 'administrativo' : 'producao'), liquido: centavosParaTexto(r.liquido_centavos) };
       }),
     );
   }
@@ -544,6 +553,16 @@ export function ImportarRecibos() {
     }
   }
 
+  function alternarProLabore(sim: boolean) {
+    if (!leitura) return;
+    setImportarProLabore(sim);
+    const novas = linhas.map((l, i) => (leitura.funcionarios[i].pro_labore ? { ...l, escolha: sim ? (l.escolha === 'ignorar' ? 'novo' : l.escolha) : 'ignorar' } : l));
+    setLinhas(novas);
+    const inclui = (i: number) => novas[i]?.escolha !== 'ignorar';
+    setFgts(centavosParaTexto(leitura.funcionarios.reduce((s, f, i) => s + (inclui(i) ? f.fgts_centavos : 0), 0)));
+    setInss(centavosParaTexto(leitura.funcionarios.reduce((s, f, i) => s + (inclui(i) ? f.inss_centavos : 0), 0)));
+  }
+  const temProLabore = !!leitura?.funcionarios.some((f) => f.pro_labore);
   const consignado = leitura?.funcionarios.reduce((s, f) => s + f.consignado_centavos, 0) ?? 0;
   const num = (t: string) => (t.trim() ? lerDinheiro(t) ?? NaN : 0);
   const totalLiquido = leitura ? leitura.funcionarios.reduce((s, _f, i) => s + (linhas[i]?.escolha !== 'ignorar' ? num(linhas[i]?.liquido ?? '') || 0 : 0), 0) : 0;
@@ -565,7 +584,7 @@ export function ImportarRecibos() {
         funcionario_id: l.escolha === 'novo' ? null : Number(l.escolha),
         novo: l.escolha === 'novo' ? { nome: nomeProprio(r.nome), funcao: r.funcao ? nomeProprio(r.funcao) : null, admissao: r.admissao, setor: l.setor } : null,
         codigo: r.codigo, salario_base_centavos: r.salario_base_centavos, bruto_centavos: r.bruto_centavos, liquido_centavos: liquido,
-        inss_centavos: r.inss_centavos, vales_centavos: r.vales_centavos, fgts_centavos: r.fgts_centavos,
+        inss_centavos: r.inss_centavos, vales_centavos: r.vales_centavos, fgts_centavos: r.fgts_centavos, pro_labore: r.pro_labore,
       });
     }
     if (!itens.length) return setErro('Nenhum funcionário marcado para lançar.');
@@ -631,6 +650,12 @@ export function ImportarRecibos() {
 
           <section className="cartao">
             <h2>Funcionários</h2>
+            {temProLabore && (
+              <label className="check-inline opcao-prolabore">
+                <input type="checkbox" checked={importarProLabore} onChange={(e) => alternarProLabore(e.target.checked)} />
+                <span><strong>Importar pró-labore dos sócios</strong> ({leitura.funcionarios.filter((f) => f.pro_labore).map((f) => nomeProprio(f.nome)).join(', ')}). Desmarque se você lança o pró-labore de outro jeito; o INSS dele sai da guia também.</span>
+              </label>
+            )}
             <div className="lista-recibos">
               {leitura.funcionarios.map((r, i) => {
                 const l = linhas[i];
@@ -640,7 +665,7 @@ export function ImportarRecibos() {
                 return (
                   <div key={`${r.codigo}-${r.nome}`} className={`recibo-linha ${l.escolha === 'ignorar' ? 'fora' : ''}`}>
                     <div className="recibo-quem">
-                      <strong>{nomeProprio(r.nome)}</strong>
+                      <strong>{nomeProprio(r.nome)} {r.pro_labore && <span className="etiqueta-folha estimado">pró-labore</span>}</strong>
                       <small className="suave">{[r.funcao && nomeProprio(r.funcao), `bruto ${dinheiro(r.bruto_centavos)}`, r.vales_centavos ? `vales ${dinheiro(r.vales_centavos)}` : null].filter(Boolean).join(' · ')}</small>
                       {difVale && <small className="texto-alerta"><AlertTriangle size={12} /> {f.vales_centavos ? `No sistema foram lançados ${dinheiro(f.vales_centavos)} de vales neste mês; no recibo, ${dinheiro(r.vales_centavos)}.` : `O recibo desconta ${dinheiro(r.vales_centavos)} de vales que não foram lançados aqui no sistema.`}</small>}
                       {f && f.salario_pago_centavos > 0 && <small className="texto-alerta"><AlertTriangle size={12} /> O salário deste mês já tem pagamento registrado e não será alterado.</small>}

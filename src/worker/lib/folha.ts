@@ -65,10 +65,15 @@ export function inssEstimado(salario: number) {
 export const rotuloCompetencia = (competencia: string) => `${competencia.slice(5, 7)}/${competencia.slice(0, 4)}`;
 
 export async function categoriasPessoal(db: D1Database) {
-  const { results } = await db.prepare("SELECT id, codigo FROM plano_contas WHERE codigo IN ('4.01', '5.01', '5.03')").all<{ id: number; codigo: string }>();
-  const m = Object.fromEntries(results.map((r) => [r.codigo, r.id]));
+  const { results } = await db.prepare("SELECT id, codigo FROM plano_contas WHERE codigo IN ('4.01', '5.01', '5.02', '5.03')").all<{ id: number; codigo: string }>();
+  const m: Record<string, number | undefined> = Object.fromEntries(results.map((r) => [r.codigo, r.id]));
+  // Plano de contas recodificado: usa a primeira categoria da linha certa da DRE.
+  const porGrupo = async (grupo: string) =>
+    (await db.prepare("SELECT id FROM plano_contas WHERE grupo = ? AND tipo = 'despesa' ORDER BY codigo LIMIT 1").bind(grupo).first<{ id: number }>())?.id;
+  m['4.01'] ??= await porGrupo('custo_servico');
+  m['5.01'] ??= await porGrupo('despesa_pessoal');
   if (!m['4.01'] || !m['5.01']) throw new ErroNegocio(400, 'Faltam no plano de contas as categorias 4.01 (mão de obra de produção) e 5.01 (salários administrativos).');
-  return { producao: m['4.01'] as number, administrativo: m['5.01'] as number, beneficio: (m['5.03'] ?? m['5.01']) as number };
+  return { producao: m['4.01'] as number, administrativo: m['5.01'] as number, beneficio: (m['5.03'] ?? m['5.01']) as number, pro_labore: (m['5.02'] ?? m['5.01']) as number };
 }
 
 interface Existente {
@@ -124,7 +129,7 @@ export async function sincronizarFolha(db: D1Database, competencia: string, forc
   const [funcs, vales, existentes] = await db.batch([
     db
       .prepare(
-        `SELECT id, nome, setor, salario_centavos, dia_pagamento FROM funcionarios
+        `SELECT id, nome, setor, salario_centavos, dia_pagamento, pro_labore FROM funcionarios
          WHERE ativo = 1 AND salario_centavos > 0 AND (admissao IS NULL OR admissao <= ?)`,
       )
       .bind(ultimoDia),
@@ -142,7 +147,7 @@ export async function sincronizarFolha(db: D1Database, competencia: string, forc
       )
       .bind(competencia),
   ]);
-  const lista = funcs.results as { id: number; nome: string; setor: Setor; salario_centavos: number; dia_pagamento: number | null }[];
+  const lista = funcs.results as { id: number; nome: string; setor: Setor; salario_centavos: number; dia_pagamento: number | null; pro_labore: number }[];
   const valePor = new Map((vales.results as { funcionario_id: number; total: number }[]).map((v) => [v.funcionario_id, v.total]));
   const exist = existentes.results as unknown as Existente[];
 
@@ -160,7 +165,7 @@ export async function sincronizarFolha(db: D1Database, competencia: string, forc
     const desejado = f.salario_centavos - (valePor.get(f.id) ?? 0);
     const e = exist.find((x) => x.natureza_pessoal === 'salario' && x.funcionario_id === f.id);
     if (!e) {
-      if (desejado > 0 && podeCriar) ops.push(inserir(`Salário ${rotulo} · ${f.nome}`, cat[f.setor], desejado, vencimentoSalario(competencia, f.dia_pagamento), 'salario', f.id));
+      if (desejado > 0 && podeCriar) ops.push(inserir(`${f.pro_labore ? 'Pró-labore' : 'Salário'} ${rotulo} · ${f.nome}`, f.pro_labore ? cat.pro_labore : cat[f.setor], desejado, vencimentoSalario(competencia, f.dia_pagamento), 'salario', f.id));
     } else {
       const op = ajustar(db, e, desejado);
       if (op) ops.push(op);
@@ -172,10 +177,10 @@ export async function sincronizarFolha(db: D1Database, competencia: string, forc
   const base = { producao: 0, administrativo: 0 };
   const inss = { producao: 0, administrativo: 0 };
   for (const f of lista) {
-    base[f.setor] += f.salario_centavos;
-    inss[f.setor] += inssEstimado(f.salario_centavos);
+    if (!f.pro_labore) base[f.setor] += f.salario_centavos;
+    inss[f.setor] += f.pro_labore ? Math.round(Math.min(f.salario_centavos, 815741) * 0.11) : inssEstimado(f.salario_centavos);
   }
-  const doisSetores = base.producao > 0 && base.administrativo > 0;
+  const doisSetores = (base.producao > 0 || inss.producao > 0) && (base.administrativo > 0 || inss.administrativo > 0);
   for (const natureza of ['fgts', 'inss'] as const) {
     const daNatureza = exist.filter((x) => x.natureza_pessoal === natureza);
     if (daNatureza.some((x) => x.origem_pessoal !== 'automatico' && !x.cancelado)) continue;

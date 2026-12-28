@@ -208,7 +208,41 @@ export const rotasFuncionarios = new Hono<AppEnv>()
         .bind(competencia),
       db.prepare('SELECT * FROM folhas WHERE competencia = ?').bind(competencia),
     ]);
-    return c.json({ competencia, contas: contas.results, recibo: recibo.results[0] ?? null });
+    // Quem está ativo e não tem salário neste mês, e por quê (para avisar na tela).
+    const fim = `${competencia}-31`;
+    const { results: semSalario } = await db
+      .prepare(
+        `SELECT f.id, f.nome, f.salario_centavos, f.admissao,
+           (SELECT COALESCE(SUM(v.valor_centavos), 0) FROM lancamentos v WHERE v.funcionario_id = f.id AND v.natureza_pessoal = 'adiantamento' AND v.cancelado = 0 AND substr(v.competencia, 1, 7) = ?1) AS vales,
+           (SELECT v.motivo_cancelamento FROM lancamentos v WHERE v.funcionario_id = f.id AND v.natureza_pessoal = 'salario' AND v.cancelado = 1 AND substr(v.competencia, 1, 7) = ?1 ORDER BY v.id DESC LIMIT 1) AS cancelado_motivo
+         FROM funcionarios f
+         WHERE f.ativo = 1 AND NOT EXISTS (SELECT 1 FROM lancamentos v WHERE v.funcionario_id = f.id AND v.natureza_pessoal = 'salario' AND v.cancelado = 0 AND substr(v.competencia, 1, 7) = ?1)
+         ORDER BY f.nome`,
+      )
+      .bind(competencia)
+      .all<{ id: number; nome: string; salario_centavos: number; admissao: string | null; vales: number; cancelado_motivo: string | null }>();
+    let erroCategorias: string | null = null;
+    try {
+      await categorias(db);
+    } catch (e) {
+      erroCategorias = e instanceof Error ? e.message : 'Plano de contas incompleto.';
+    }
+    const sem_salario = semSalario.map((f) => ({
+      id: f.id,
+      nome: f.nome,
+      motivo: !f.salario_centavos
+        ? 'sem salário no cadastro'
+        : f.admissao && f.admissao > fim
+          ? 'admissão depois deste mês'
+          : f.cancelado_motivo
+            ? `salário cancelado (${f.cancelado_motivo})`
+            : f.vales >= f.salario_centavos
+              ? 'os vales já cobriram o salário'
+              : competencia < hojeBR().slice(0, 7)
+                ? 'mês anterior ao início da folha automática'
+                : 'não foi gerado',
+    }));
+    return c.json({ competencia, contas: contas.results, recibo: recibo.results[0] ?? null, sem_salario, erro_categorias: erroCategorias });
   })
 
   /** Dados para conferir a importação do PDF de recibos: funcionários, vales lançados no mês e se o salário já foi pago. */
@@ -259,6 +293,7 @@ export const rotasFuncionarios = new Hono<AppEnv>()
                 inss_centavos: centavos.default(0),
                 vales_centavos: centavos.default(0),
                 fgts_centavos: centavos.default(0),
+                pro_labore: z.boolean().default(false),
               })
               .refine((i) => i.funcionario_id || i.novo, 'Escolha o funcionário ou cadastre um novo'),
           )
@@ -291,10 +326,10 @@ export const rotasFuncionarios = new Hono<AppEnv>()
         const n = it.novo!;
         f = await db
           .prepare(
-            `INSERT INTO funcionarios (nome, funcao, setor, salario_centavos, admissao, codigo_folha) VALUES (?, ?, ?, ?, ?, ?)
+            `INSERT INTO funcionarios (nome, funcao, setor, salario_centavos, admissao, codigo_folha, pro_labore) VALUES (?, ?, ?, ?, ?, ?, ?)
              RETURNING id, nome, setor, funcao, admissao`,
           )
-          .bind(n.nome, n.funcao, n.setor, it.salario_base_centavos, n.admissao, it.codigo)
+          .bind(n.nome, n.funcao, it.pro_labore ? 'administrativo' : n.setor, it.salario_base_centavos, n.admissao, it.codigo, it.pro_labore ? 1 : 0)
           .first<(typeof linhas)[number]['f']>();
         await registrarAuditoria(db, u, c.req.raw, { acao: 'criar', entidade: 'funcionarios', entidadeId: f!.id, depois: { ...n, origem: 'recibo do contador' } }).run();
       }
@@ -346,16 +381,17 @@ export const rotasFuncionarios = new Hono<AppEnv>()
         db
           .prepare(
             `UPDATE funcionarios SET codigo_folha = COALESCE(?, codigo_folha), funcao = COALESCE(funcao, ?), admissao = COALESCE(admissao, ?),
-               salario_centavos = CASE WHEN ? > 0 THEN ? ELSE salario_centavos END, atualizado_em = ${AGORA} WHERE id = ?`,
+               salario_centavos = CASE WHEN ? > 0 THEN ? ELSE salario_centavos END, pro_labore = ?, atualizado_em = ${AGORA} WHERE id = ?`,
           )
-          .bind(it.codigo, it.novo?.funcao ?? null, it.novo?.admissao ?? null, d.atualizar_salario ? it.salario_base_centavos : 0, it.salario_base_centavos, f.id),
+          .bind(it.codigo, it.novo?.funcao ?? null, it.novo?.admissao ?? null, d.atualizar_salario ? it.salario_base_centavos : 0, it.salario_base_centavos, it.pro_labore ? 1 : 0, f.id),
       );
       const doFunc = existentes.filter((e) => e.natureza_pessoal === 'salario' && e.funcionario_id === f.id);
       if (doFunc.some((e) => e.pago_centavos > 0 && !e.cancelado)) {
         avisos.push(`O salário de ${f.nome} já tinha pagamento registrado; não foi alterado.`);
         continue;
       }
-      const descricao = `Salário ${rotulo} · ${f.nome}`;
+      const descricao = `${it.pro_labore ? 'Pró-labore' : 'Salário'} ${rotulo} · ${f.nome}`;
+      const catFunc = it.pro_labore ? cat.pro_labore : cat[f.setor];
       const [principal, ...resto] = doFunc;
       for (const e of resto)
         if (!e.cancelado) ops.push(db.prepare(`UPDATE lancamentos SET cancelado = 1, motivo_cancelamento = 'Substituído pelo recibo do contador', atualizado_em = ${AGORA} WHERE id = ?`).bind(e.id));
@@ -366,11 +402,11 @@ export const rotasFuncionarios = new Hono<AppEnv>()
               `UPDATE lancamentos SET valor_centavos = ?, vencimento = ?, descricao = ?, categoria_id = ?, folha_id = ?, origem_pessoal = 'recibo',
                  cancelado = 0, motivo_cancelamento = NULL, atualizado_em = ${AGORA} WHERE id = ?`,
             )
-            .bind(it.liquido_centavos, d.vencimento_salario, descricao, cat[f.setor], folhaId, principal.id),
+            .bind(it.liquido_centavos, d.vencimento_salario, descricao, catFunc, folhaId, principal.id),
         );
       else if (principal)
         ops.push(db.prepare(`UPDATE lancamentos SET cancelado = 1, motivo_cancelamento = 'Recibo do contador sem valor a pagar', origem_pessoal = 'recibo', atualizado_em = ${AGORA} WHERE id = ?`).bind(principal.id));
-      else if (it.liquido_centavos > 0) ops.push(inserir(descricao, cat[f.setor], it.liquido_centavos, d.vencimento_salario, 'salario', f.id));
+      else if (it.liquido_centavos > 0) ops.push(inserir(descricao, catFunc, it.liquido_centavos, d.vencimento_salario, 'salario', f.id));
     }
 
     // Guias: as estimadas (ou de uma importação anterior) que não foram pagas saem; entram as do recibo, divididas por setor.

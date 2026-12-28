@@ -34,6 +34,8 @@ export interface ReciboFuncionario {
   vales_centavos: number;
   /** Desconto de empréstimo consignado (Crédito do Trabalhador): a empresa repassa na guia do FGTS Digital. */
   consignado_centavos: number;
+  /** Recibo de pró-labore (sócio), não de salário. */
+  pro_labore: boolean;
 }
 
 export interface LeituraRecibos {
@@ -77,13 +79,14 @@ const valores = (l: Texto[]) => l.filter((i) => RE_DINHEIRO.test(i.s)).map((i) =
 function novoFuncionario(): ReciboFuncionario {
   return {
     codigo: null, nome: '', funcao: null, admissao: null, eventos: [], bruto_centavos: 0, descontos_centavos: 0, liquido_centavos: 0,
-    salario_base_centavos: 0, fgts_centavos: 0, inss_centavos: 0, vales_centavos: 0, consignado_centavos: 0,
+    salario_base_centavos: 0, fgts_centavos: 0, inss_centavos: 0, vales_centavos: 0, consignado_centavos: 0, pro_labore: false,
   };
 }
 
 /** Classifica um evento pelo nome: vales/adiantamentos já pagos e INSS descontado. */
 function classificar(f: ReciboFuncionario, e: Evento) {
   const d = normalizarNome(e.descricao);
+  if (/PRO ?LABORE/.test(d) && e.vencimento_centavos) f.pro_labore = true;
   // INSS descontado (do empregado ou, no pró-labore, "INSS EMPREGADOR"): vai para a guia de INSS.
   if (/^I ?N ?S ?S\b|\bINSS\b/.test(d) && e.desconto_centavos) f.inss_centavos += e.desconto_centavos;
   else if (e.desconto_centavos && /CRED\b.*TRAB|CONSIGNAD|EMPRESTIMO/.test(d)) f.consignado_centavos += e.desconto_centavos;

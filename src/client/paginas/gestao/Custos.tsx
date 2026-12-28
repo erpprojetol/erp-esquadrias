@@ -24,7 +24,6 @@ interface Resumo {
   consumo_percentual: number;
 }
 
-const corConsumo = (pct: number, concluido: boolean) => (pct > 100 ? 'estouro' : pct > 90 || (concluido && pct < 50) ? 'atencao' : 'ok');
 
 export function CustosPedidos() {
   const navegar = useNavigate();
@@ -44,7 +43,7 @@ export function CustosPedidos() {
     <>
       <h1>Custo por pedido</h1>
       <p className="sub">
-        Orçado (composição das tipologias, congelada na aprovação) × realizado (custos lançados na produção + contas a pagar ligadas ao pedido).
+        Custo realizado de cada pedido (custos lançados na produção + contas a pagar ligadas ao pedido) e a margem.
         {d && d.aliquota_impostos > 0 && ` Margens já descontam ${numero(d.aliquota_impostos)}% de impostos estimados.`}
       </p>
       <div className="barra-ferramentas">
@@ -67,9 +66,7 @@ export function CustosPedidos() {
               <tr>
                 <th>Pedido</th>
                 <th className="direita">Valor</th>
-                <th className="direita">Custo orçado</th>
                 <th className="direita">Custo realizado</th>
-                <th style={{ width: 160 }}>Consumo do orçado</th>
                 <th className="direita">Margem orçada</th>
                 <th className="direita">Margem atual</th>
               </tr>
@@ -82,14 +79,7 @@ export function CustosPedidos() {
                     <small className="linha2">{[p.obra_nome, ROTULO_ETAPA[p.status]].filter(Boolean).join(' · ')}</small>
                   </td>
                   <td className="direita">{dinheiro(p.valor_total_centavos)}</td>
-                  <td className="direita">{dinheiro(p.custo_orcado_centavos)}</td>
                   <td className="direita">{dinheiro(p.custo_realizado_centavos)}</td>
-                  <td>
-                    <div className={`medidor ${corConsumo(p.consumo_percentual, p.status === 'concluido')}`}>
-                      <div style={{ width: `${Math.min(p.consumo_percentual, 100)}%` }} />
-                    </div>
-                    <small className="suave">{numero(p.consumo_percentual)}%{p.consumo_percentual > 100 && ' · estourou'}</small>
-                  </td>
                   <td className="direita">{numero(p.margem_orcada_percentual)}%</td>
                   <td className={`direita ${p.margem_real_percentual < p.margem_orcada_percentual ? 'texto-erro' : 'texto-ok-suave'}`}>
                     <strong>{numero(p.margem_real_percentual)}%</strong>
@@ -102,7 +92,6 @@ export function CustosPedidos() {
           {tot && (
             <div className="rodape-lista totais-rodape">
               <span>Vendido: <strong>{dinheiro(tot.valor)}</strong></span>
-              <span>Custo orçado: <strong>{dinheiro(tot.orcado)}</strong></span>
               <span>Custo realizado: <strong>{dinheiro(tot.real)}</strong></span>
             </div>
           )}

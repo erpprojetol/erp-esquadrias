@@ -884,3 +884,55 @@ button.whatsapp:hover, a.botao.whatsapp:hover { background: #15803d; }
 .selo-cor.vencido { background: #fee2e2; color: #b91c1c; }
 @media print { .tabela-cores td, .selo-cor, .legenda-cores i, .relatorio-resumo div { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .abas-extrato { margin: -0.3rem 0 1rem; }
+
+/* Funcionários (versão simples) */
+.lista-func { display: grid; gap: 0.5rem; }
+.func-linha { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) 130px 130px auto; gap: 1rem; align-items: center; padding: 0.75rem 1rem; }
+.func-nome { display: flex; align-items: center; gap: 0.75rem; background: none; border: none; padding: 0; text-align: left; color: inherit; cursor: pointer; min-width: 0; }
+.func-nome > span:last-child { display: grid; min-width: 0; }
+.func-nome small { color: var(--suave); }
+.avatar-func { width: 38px; height: 38px; border-radius: 50%; background: var(--fundo); border: 1px solid var(--borda); display: grid; place-items: center; font-weight: 700; font-size: 0.82rem; flex: none; }
+.func-num { display: grid; }
+.func-num small { color: var(--suave); font-size: 0.75rem; }
+.func-acoes { display: flex; gap: 0.4rem; }
+.func-acoes button { display: inline-flex; align-items: center; gap: 0.3rem; }
+.valor-grande { font-size: 1.2rem !important; font-weight: 650; }
+.acoes-pequenas { display: flex; gap: 1rem; flex-wrap: wrap; margin-left: auto; margin-right: 1rem; }
+.acoes-pequenas .link-acao { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.85rem; }
+.link-acao { background: none; border: none; padding: 0; color: var(--texto); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.seletor-mes { align-items: center; }
+.seletor-mes strong { min-width: 150px; text-align: center; text-transform: capitalize; }
+.passo-mes h2 { display: flex; align-items: center; gap: 0.6rem; }
+.num-passo { width: 26px; height: 26px; border-radius: 50%; background: var(--texto); color: #fff; display: grid; place-items: center; font-size: 0.85rem; flex: none; }
+.lista-recebe { display: grid; gap: 0.4rem; margin-top: 0.6rem; }
+.recebe-linha { display: grid; grid-template-columns: minmax(0, 1fr) 170px 32px; gap: 0.75rem; align-items: center; padding: 0.55rem 0.7rem; border: 1px solid var(--borda); border-radius: var(--raio-p); }
+.recebe-linha > div { display: grid; min-width: 0; }
+.recebe-linha.fora { opacity: 0.55; grid-template-columns: minmax(0, 1fr) auto; }
+.campo-valor { display: flex; align-items: center; gap: 0.35rem; margin: 0; color: var(--suave); }
+.campo-valor input { text-align: right; font-weight: 650; font-size: 1.05rem; }
+@media screen and (max-width: 640px) {
+  .func-linha { grid-template-columns: 1fr 1fr; }
+  .func-nome { grid-column: 1 / -1; }
+  .func-acoes { grid-column: 1 / -1; }
+  .func-acoes button { flex: 1; justify-content: center; }
+  .recebe-linha { grid-template-columns: 1fr 32px; }
+  .recebe-linha .campo-valor { grid-column: 1; }
+  .recebe-linha .remover { grid-row: 1; grid-column: 2; }
+}
+.abas-tipo { margin: -0.3rem 0 0.9rem; }
+.abas-tipo button { display: inline-flex; align-items: center; gap: 0.3rem; }
+.tipo-lancamento { margin-bottom: 1rem; }
+.tipo-lancamento button { display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; }
+.marca-tipo { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; margin-right: 0.4rem; vertical-align: -3px; }
+.marca-tipo.receber { background: #dcfce7; color: #15803d; }
+.marca-tipo.pagar { background: #fee2e2; color: #b91c1c; }
+.func-nome { justify-content: flex-start; justify-self: stretch; font: inherit; }
+.func-nome strong { display: block; }
+label.campo-valor { display: flex !important; flex-direction: row; align-items: center; gap: 0.35rem; }
+label.campo-valor input { flex: 1; min-width: 0; width: 100%; }
+.recebe-linha .remover { justify-self: center; }
+@media screen and (max-width: 640px) {
+  .tipo-lancamento { display: grid; grid-template-columns: 1fr; }
+  .tipo-lancamento button { justify-content: flex-start; }
+  .func-linha { text-align: left; }
+}

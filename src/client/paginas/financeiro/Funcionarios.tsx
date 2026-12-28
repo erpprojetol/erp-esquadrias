@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Banknote, CalendarClock, Check, ClipboardList, HandCoins, Inbox, Pencil, Plus, Undo2, UserRound, X } from 'lucide-react';
 import { api, ErroApi } from '../../api';
@@ -39,7 +39,7 @@ interface Pagamento {
 interface Conta { id: number; nome: string }
 
 const NATUREZAS: Record<string, string> = {
-  adiantamento: 'Adiantamento', salario: 'Salário', fgts: 'FGTS', inss: 'INSS', decimo_terceiro: '13º salário', ferias: 'Férias',
+  adiantamento: 'Vale', salario: 'Salário', fgts: 'FGTS', inss: 'INSS', decimo_terceiro: '13º salário', ferias: 'Férias',
   rescisao: 'Rescisão', beneficio: 'Benefício (VT, VR, plano)', bonus: 'Bônus / prêmio', outro: 'Outro pagamento',
 };
 const SETOR = { producao: 'Produção', administrativo: 'Escritório' };
@@ -58,45 +58,26 @@ export function Funcionarios() {
   const eu = useEu();
   const navegar = useNavigate();
   const podeEscrever = eu.permissoes.financeiro === 'escrita';
-  const [situacao, setSituacao] = useState<'ativos' | 'inativos'>('ativos');
+  const [verDesligados, setVerDesligados] = useState(false);
   const [lista, setLista] = useState<Funcionario[] | null>(null);
   const [form, setForm] = useState<Funcionario | 'novo' | null>(null);
-  const [vale, setVale] = useState<Funcionario | null>(null);
 
-  const carregar = () => api.get<Funcionario[]>(`/funcionarios?situacao=${situacao}`).then(setLista);
+  const carregar = () => api.get<Funcionario[]>(`/funcionarios?situacao=${verDesligados ? 'inativos' : 'ativos'}`).then(setLista);
   useEffect(() => {
     carregar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [situacao]);
-
-  const folhaMes = lista?.reduce((s, f) => s + f.salario_centavos, 0) ?? 0;
-  const vales = lista?.reduce((s, f) => s + (f.adiantamentos_mes_centavos ?? 0), 0) ?? 0;
+  }, [verDesligados]);
 
   return (
     <>
       <div className="cabecalho-pagina">
         <div>
           <h1>Funcionários</h1>
-          <p className="sub">Salários, adiantamentos, FGTS e INSS vão para o contas a pagar e para a DRE (produção em mão de obra; escritório em despesas com pessoal).</p>
+          <p className="sub">Os vales são lançados em Financeiro → Lançamentos. No fim do mês, use “Fechar o mês” para lançar os salários e as guias.</p>
         </div>
         <div className="acoes">
-          <Link className="botao secundario" to={`/funcionarios/folha?mes=${mesAtual()}`}><ClipboardList size={16} /> Folha do mês</Link>
-          {podeEscrever && <button onClick={() => setForm('novo')}><Plus size={16} /> Novo funcionário</button>}
-        </div>
-      </div>
-
-      {lista && lista.length > 0 && (
-        <div className="grade-kpi" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
-          <div className="cartao kpi"><span>Funcionários ativos</span><strong>{situacao === 'ativos' ? lista.length : '—'}</strong></div>
-          <div className="cartao kpi"><span>Salários (base)</span><strong>{dinheiro(folhaMes)}</strong><small>+ FGTS de 8% ≈ {dinheiro(Math.round(folhaMes * 0.08))}</small></div>
-          <div className="cartao kpi"><span>Adiantamentos deste mês</span><strong>{dinheiro(vales)}</strong><small>Serão descontados na folha</small></div>
-        </div>
-      )}
-
-      <div className="barra-ferramentas">
-        <div className="abas">
-          <button className={situacao === 'ativos' ? 'ativa' : ''} onClick={() => setSituacao('ativos')}>Ativos</button>
-          <button className={situacao === 'inativos' ? 'ativa' : ''} onClick={() => setSituacao('inativos')}>Desligados</button>
+          {podeEscrever && <button className="secundario" onClick={() => setForm('novo')}><Plus size={16} /> Novo funcionário</button>}
+          <Link className="botao" to={`/funcionarios/folha?mes=${mesAtual()}`}><ClipboardList size={16} /> Fechar o mês</Link>
         </div>
       </div>
 
@@ -105,34 +86,32 @@ export function Funcionarios() {
       ) : !lista.length ? (
         <div className="cartao estado-vazio">
           <UserRound size={32} />
-          <strong>{situacao === 'ativos' ? 'Nenhum funcionário cadastrado' : 'Nenhum funcionário desligado'}</strong>
-          {situacao === 'ativos' && 'Cadastre com nome, CPF e salário. Depois lance os adiantamentos e feche a folha de cada mês.'}
-          {situacao === 'ativos' && podeEscrever && <div><button className="secundario" onClick={() => setForm('novo')}><Plus size={15} /> Novo funcionário</button></div>}
+          <strong>{verDesligados ? 'Nenhum funcionário desligado' : 'Nenhum funcionário cadastrado'}</strong>
+          {!verDesligados && 'Cadastre só com o nome e o salário.'}
+          {!verDesligados && podeEscrever && <div><button className="secundario" onClick={() => setForm('novo')}><Plus size={15} /> Novo funcionário</button></div>}
         </div>
       ) : (
-        <table className="tabela clicavel">
-          <thead>
-            <tr><th>Nome</th><th>Setor</th><th className="direita">Salário</th><th className="direita">Vales do mês</th><th className="direita">Vales a pagar</th><th /></tr>
-          </thead>
-          <tbody>
-            {lista.map((f) => (
-              <tr key={f.id} tabIndex={0} onClick={() => navegar(`/funcionarios/${f.id}`)} onKeyDown={(e) => e.key === 'Enter' && navegar(`/funcionarios/${f.id}`)}>
-                <td><strong>{f.nome}</strong><small className="linha2">{[f.funcao, cpfFormatado(f.cpf)].filter(Boolean).join(' · ')}</small></td>
-                <td>{SETOR[f.setor]}</td>
-                <td className="direita">{dinheiro(f.salario_centavos)}</td>
-                <td className="direita">{f.adiantamentos_mes_centavos ? dinheiro(f.adiantamentos_mes_centavos) : '—'}</td>
-                <td className="direita">{f.adiantamentos_abertos_centavos ? <span className="texto-erro">{dinheiro(f.adiantamentos_abertos_centavos)}</span> : '—'}</td>
-                <td className="direita" onClick={(e) => e.stopPropagation()}>
-                  {podeEscrever && f.ativo === 1 && <button className="secundario pequeno-botao" onClick={() => setVale(f)}><HandCoins size={14} /> Adiantamento</button>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="lista-func">
+          {lista.map((f) => (
+            <div key={f.id} className="cartao func-linha">
+              <button className="func-nome" onClick={() => navegar(`/funcionarios/${f.id}`)}>
+                <span className="avatar-func">{f.nome.split(' ').map((x) => x[0]).slice(0, 2).join('')}</span>
+                <span><strong>{f.nome}</strong><small>{f.funcao || SETOR[f.setor]}</small></span>
+              </button>
+              <div className="func-num"><small>Salário</small><strong>{dinheiro(f.salario_centavos)}</strong></div>
+              <div className="func-num"><small>Vales do mês</small><strong>{f.adiantamentos_mes_centavos ? dinheiro(f.adiantamentos_mes_centavos) : '—'}</strong></div>
+              <div className="func-acoes">
+                <button className="secundario" onClick={() => navegar(`/funcionarios/${f.id}`)}>Ver</button>
+              </div>
+            </div>
+          ))}
+        </div>
       )}
+      <button className="link-acao suave" onClick={() => setVerDesligados(!verDesligados)} style={{ marginTop: '0.8rem' }}>
+        {verDesligados ? '← Voltar para os ativos' : 'Ver funcionários desligados'}
+      </button>
 
-      {form && <FormFuncionario f={form === 'novo' ? null : form} aoFechar={() => setForm(null)} aoSalvar={(f) => { setForm(null); navegar(`/funcionarios/${f.id}`); }} />}
-      {vale && <NovoPagamento f={vale} natureza="adiantamento" aoFechar={() => setVale(null)} aoSalvar={() => { setVale(null); carregar(); }} />}
+      {form && <FormFuncionario f={form === 'novo' ? null : form} aoFechar={() => setForm(null)} aoSalvar={() => { setForm(null); carregar(); }} />}
     </>
   );
 }
@@ -145,6 +124,7 @@ function FormFuncionario({ f, aoFechar, aoSalvar }: { f: Funcionario | null; aoF
     salario: f ? centavosParaTexto(f.salario_centavos) : '', admissao: f?.admissao ?? '', pix: f?.pix ?? '', telefone: f?.telefone ?? '',
     observacoes: f?.observacoes ?? '', ativo: f ? f.ativo === 1 : true,
   });
+  const [mais, setMais] = useState(!!(f && (f.funcao || f.admissao || f.pix || f.telefone || f.observacoes)));
   const [erro, setErro] = useState<string | null>(null);
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
 
@@ -169,22 +149,28 @@ function FormFuncionario({ f, aoFechar, aoSalvar }: { f: Funcionario | null; aoF
     <Modal titulo={f ? `Editar ${f.nome}` : 'Novo funcionário'} aoFechar={aoFechar} rodape={<><span className="espaco" /><button className="secundario" onClick={aoFechar}>Cancelar</button><button form="form-func">Salvar</button></>}>
       <form id="form-func" className="grade-campos" onSubmit={salvar}>
         {erro && <div className="aviso erro inteira">{erro}</div>}
-        <label className="campo inteira"><span>Nome completo *</span><input value={v.nome} onChange={set('nome')} required maxLength={120} autoFocus /></label>
+        <label className="campo inteira"><span>Nome *</span><input value={v.nome} onChange={set('nome')} required maxLength={120} autoFocus /></label>
         <label className="campo metade"><span>CPF</span><input value={v.cpf} onChange={set('cpf')} inputMode="numeric" placeholder="000.000.000-00" maxLength={14} /></label>
-        <label className="campo metade"><span>Função</span><input value={v.funcao} onChange={set('funcao')} placeholder="Serralheiro, instalador…" maxLength={80} /></label>
+        <label className="campo metade"><span>Salário (R$)</span><input value={v.salario} onChange={set('salario')} inputMode="decimal" placeholder="0,00" /></label>
         <div className="campo inteira">
-          <span>Setor (define a linha da DRE)</span>
+          <span>Trabalha na</span>
           <div className="segmentado">
-            <button type="button" className={v.setor === 'producao' ? 'ativa' : ''} onClick={() => setV({ ...v, setor: 'producao' })}>Produção / instalação</button>
+            <button type="button" className={v.setor === 'producao' ? 'ativa' : ''} onClick={() => setV({ ...v, setor: 'producao' })}>Fábrica / obra</button>
             <button type="button" className={v.setor === 'administrativo' ? 'ativa' : ''} onClick={() => setV({ ...v, setor: 'administrativo' })}>Escritório</button>
           </div>
         </div>
-        <label className="campo metade"><span>Salário bruto (R$)</span><input value={v.salario} onChange={set('salario')} inputMode="decimal" placeholder="0,00" /></label>
-        <label className="campo metade"><span>Admissão</span><input type="date" value={v.admissao} onChange={set('admissao')} /></label>
-        <label className="campo metade"><span>Chave PIX</span><input value={v.pix} onChange={set('pix')} maxLength={120} /></label>
-        <label className="campo metade"><span>Telefone</span><input value={v.telefone} onChange={set('telefone')} inputMode="tel" maxLength={30} /></label>
-        <label className="campo inteira"><span>Observações</span><textarea value={v.observacoes} onChange={set('observacoes')} rows={2} maxLength={1000} /></label>
-        {f && <label className="check-inline inteira"><input type="checkbox" checked={v.ativo} onChange={(e) => setV({ ...v, ativo: e.target.checked })} /> Funcionário ativo (desmarque quando for desligado)</label>}
+        {!mais ? (
+          <button type="button" className="link-acao inteira" onClick={() => setMais(true)}>+ Mais dados (função, PIX, telefone…)</button>
+        ) : (
+          <>
+            <label className="campo metade"><span>Função</span><input value={v.funcao} onChange={set('funcao')} placeholder="Serralheiro, instalador…" maxLength={80} /></label>
+            <label className="campo metade"><span>Admissão</span><input type="date" value={v.admissao} onChange={set('admissao')} /></label>
+            <label className="campo metade"><span>Chave PIX</span><input value={v.pix} onChange={set('pix')} maxLength={120} /></label>
+            <label className="campo metade"><span>Telefone</span><input value={v.telefone} onChange={set('telefone')} inputMode="tel" maxLength={30} /></label>
+            <label className="campo inteira"><span>Observações</span><textarea value={v.observacoes} onChange={set('observacoes')} rows={2} maxLength={1000} /></label>
+          </>
+        )}
+        {f && <label className="check-inline inteira"><input type="checkbox" checked={!v.ativo} onChange={(e) => setV({ ...v, ativo: !e.target.checked })} /> Desligado (saiu da empresa)</label>}
       </form>
     </Modal>
   );
@@ -194,7 +180,8 @@ function FormFuncionario({ f, aoFechar, aoSalvar }: { f: Funcionario | null; aoF
 
 function NovoPagamento({ f, natureza: inicial, aoFechar, aoSalvar }: { f: Funcionario; natureza: string; aoFechar: () => void; aoSalvar: () => void }) {
   const [contas, setContas] = useState<Conta[]>([]);
-  const [v, setV] = useState({ natureza: inicial, valor: '', vencimento: hoje(), competencia: mesAtual(), descricao: '', pagoAgora: inicial === 'adiantamento', conta: '', forma: 'pix' });
+  const vale = inicial === 'adiantamento';
+  const [v, setV] = useState({ natureza: inicial, valor: '', data: hoje(), descricao: '', pago: vale, conta: '', forma: 'pix' });
   const [erro, setErro] = useState<string | null>(null);
   useEffect(() => {
     api.get<Conta[]>('/financeiro/contas?situacao=ativos').then((c) => { setContas(c); setV((x) => ({ ...x, conta: x.conta || String(c[0]?.id ?? '') })); });
@@ -205,10 +192,10 @@ function NovoPagamento({ f, natureza: inicial, aoFechar, aoSalvar }: { f: Funcio
     if (!valor || Number.isNaN(valor)) return setErro('Informe o valor.');
     try {
       await api.post(`/funcionarios/${f.id}/pagamentos`, {
-        natureza: v.natureza, valor_centavos: valor, vencimento: v.vencimento, competencia: v.competencia, descricao: v.descricao || null,
-        quitar: v.pagoAgora && v.conta ? { data: v.vencimento, conta_bancaria_id: Number(v.conta), forma: v.forma } : null,
+        natureza: v.natureza, valor_centavos: valor, vencimento: v.data, competencia: v.data.slice(0, 7), descricao: v.descricao || null,
+        quitar: v.pago && v.conta ? { data: v.data, conta_bancaria_id: Number(v.conta), forma: v.forma } : null,
       });
-      avisar(v.pagoAgora ? 'Lançado e quitado.' : 'Lançado no contas a pagar.');
+      avisar(vale ? `Vale de ${dinheiro(valor)} lançado para ${f.nome.split(' ')[0]}.` : 'Pagamento lançado.');
       aoSalvar();
     } catch (err) {
       setErro(erroDe(err));
@@ -216,30 +203,25 @@ function NovoPagamento({ f, natureza: inicial, aoFechar, aoSalvar }: { f: Funcio
   }
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
   return (
-    <Modal titulo={`${v.natureza === 'adiantamento' ? 'Adiantamento' : 'Pagamento'} · ${f.nome}`} aoFechar={aoFechar} rodape={<><span className="espaco" /><button className="secundario" onClick={aoFechar}>Cancelar</button><button form="form-pag"><Check size={15} /> Lançar</button></>}>
+    <Modal titulo={vale ? `Vale para ${f.nome}` : `Outro pagamento · ${f.nome}`} aoFechar={aoFechar} rodape={<><span className="espaco" /><button className="secundario" onClick={aoFechar}>Cancelar</button><button form="form-pag"><Check size={15} /> Lançar</button></>}>
       <form id="form-pag" className="grade-campos" onSubmit={salvar}>
         {erro && <div className="aviso erro inteira">{erro}</div>}
-        <label className="campo metade">
-          <span>Tipo</span>
-          <select value={v.natureza} onChange={set('natureza')}>
-            {['adiantamento', 'decimo_terceiro', 'ferias', 'rescisao', 'beneficio', 'bonus', 'outro'].map((n) => <option key={n} value={n}>{NATUREZAS[n]}</option>)}
-          </select>
-        </label>
-        <label className="campo metade"><span>Valor (R$)</span><input value={v.valor} onChange={set('valor')} inputMode="decimal" placeholder="0,00" autoFocus /></label>
-        <label className="campo metade"><span>Vencimento / data</span><input type="date" value={v.vencimento} onChange={set('vencimento')} /></label>
-        <label className="campo metade">
-          <span>{v.natureza === 'adiantamento' ? 'Descontar na folha de' : 'Mês (DRE)'}</span>
-          <input type="month" value={v.competencia} onChange={set('competencia')} />
-        </label>
-        {v.natureza !== 'adiantamento' && <label className="campo inteira"><span>Descrição (opcional)</span><input value={v.descricao} onChange={set('descricao')} maxLength={200} placeholder={`${NATUREZAS[v.natureza]} · ${f.nome}`} /></label>}
-        <label className="check-inline inteira"><input type="checkbox" checked={v.pagoAgora} onChange={(e) => setV({ ...v, pagoAgora: e.target.checked })} /> Já foi pago (registra a saída do caixa nesta data)</label>
-        {v.pagoAgora && (
-          <>
-            <label className="campo metade"><span>Saiu da conta</span><select value={v.conta} onChange={set('conta')}>{contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
-            <label className="campo metade"><span>Forma</span><select value={v.forma} onChange={set('forma')}><option value="pix">PIX</option><option value="transferencia">Transferência</option><option value="dinheiro">Dinheiro</option><option value="outro">Outro</option></select></label>
-          </>
+        {!vale && (
+          <label className="campo inteira">
+            <span>O que é</span>
+            <select value={v.natureza} onChange={set('natureza')}>
+              {['decimo_terceiro', 'ferias', 'rescisao', 'beneficio', 'bonus', 'outro'].map((n) => <option key={n} value={n}>{NATUREZAS[n]}</option>)}
+            </select>
+          </label>
         )}
-        {f.pix && <small className="suave inteira">PIX do funcionário: <b>{f.pix}</b></small>}
+        <label className="campo metade"><span>Valor (R$)</span><input value={v.valor} onChange={set('valor')} inputMode="decimal" placeholder="0,00" autoFocus className="valor-grande" /></label>
+        <label className="campo metade"><span>Data</span><input type="date" value={v.data} onChange={set('data')} /></label>
+        <label className="check-inline inteira"><input type="checkbox" checked={v.pago} onChange={(e) => setV({ ...v, pago: e.target.checked })} /> Já paguei</label>
+        {v.pago && contas.length > 1 && (
+          <label className="campo inteira"><span>Saiu da conta</span><select value={v.conta} onChange={set('conta')}>{contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
+        )}
+        {vale && <small className="suave inteira">O vale é descontado sozinho quando você fechar o mês de {rotuloMes(v.data.slice(0, 7))}.</small>}
+        {f.pix && <small className="suave inteira">PIX: <b>{f.pix}</b></small>}
       </form>
     </Modal>
   );
@@ -332,30 +314,31 @@ export function FuncionarioDetalhe() {
         </div>
         {podeEscrever && (
           <div className="acoes">
-            <Link className="botao secundario" to={`/financeiro/relatorio-pessoa?pessoa=funcionario&id=${f.id}`}><ClipboardList size={15} /> Relatório</Link>
             <button className="secundario" onClick={() => setEditar(true)}><Pencil size={15} /> Editar</button>
-            <button className="secundario" onClick={() => setNovo('decimo_terceiro')}><Banknote size={15} /> Outro pagamento</button>
-            {f.ativo === 1 && <button onClick={() => setNovo('adiantamento')}><HandCoins size={15} /> Novo adiantamento</button>}
+            {f.ativo === 1 && <Link className="botao" to={`/financeiro/lancamentos?novo=vale&funcionario=${f.id}`}><HandCoins size={15} /> Lançar vale</Link>}
           </div>
         )}
       </div>
 
-      <div className="grade-kpi" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
-        <div className="cartao kpi"><span>Salário bruto</span><strong>{dinheiro(f.salario_centavos)}</strong>{f.pix && <small>PIX: {f.pix}</small>}</div>
-        <div className="cartao kpi"><span>Adiantamentos a pagar</span><strong className={valesAbertos ? 'texto-erro' : ''}>{dinheiro(valesAbertos)}</strong></div>
-        <div className="cartao kpi"><span>Tudo em aberto</span><strong>{dinheiro(abertos.reduce((s, p) => s + p.saldo_centavos, 0))}</strong><small>{abertos.length} {abertos.length === 1 ? 'pagamento' : 'pagamentos'}</small></div>
+      <div className="grade-kpi" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+        <div className="cartao kpi"><span>Salário</span><strong>{dinheiro(f.salario_centavos)}</strong>{f.pix && <small>PIX: {f.pix}</small>}</div>
+        <div className="cartao kpi"><span>Falta pagar</span><strong className={abertos.length ? 'texto-erro' : ''}>{dinheiro(abertos.reduce((s, p) => s + p.saldo_centavos, 0))}</strong><small>{valesAbertos ? `inclui ${dinheiro(valesAbertos)} de vales` : abertos.length ? `${abertos.length} pagamento(s)` : 'Tudo pago'}</small></div>
       </div>
 
       <section className="cartao">
         <div className="cartao-titulo">
           <h2>Pagamentos</h2>
+          <div className="acoes-pequenas">
+            {podeEscrever && <button className="link-acao" onClick={() => setNovo('decimo_terceiro')}><Banknote size={14} /> Outro pagamento (13º, férias…)</button>}
+            <Link className="link-acao" to={`/financeiro/relatorio-pessoa?pessoa=funcionario&id=${f.id}`}><ClipboardList size={14} /> Imprimir</Link>
+          </div>
           <div className="abas">
             <button className={filtro === 'todos' ? 'ativa' : ''} onClick={() => setFiltro('todos')}>Todos</button>
             <button className={filtro === 'abertos' ? 'ativa' : ''} onClick={() => setFiltro('abertos')}>Em aberto</button>
           </div>
         </div>
         {!pagamentos.length ? (
-          <div className="estado-vazio" style={{ padding: '1.5rem' }}><Inbox size={28} /><strong>Nenhum pagamento</strong>Lance um adiantamento ou feche a folha do mês.</div>
+          <div className="estado-vazio" style={{ padding: '1.5rem' }}><Inbox size={28} /><strong>Nenhum pagamento</strong>Lance um vale ou feche o mês.</div>
         ) : (
           <table className="tabela compacta">
             <thead><tr><th>Vencimento</th><th>Descrição</th><th className="direita">Valor</th><th>Situação</th><th /></tr></thead>
@@ -372,7 +355,7 @@ export function FuncionarioDetalhe() {
                         <>{dataBR(p.vencimento)}{podeEscrever && aberto && <button className="icone" onClick={() => setMudandoVenc(p.id)} aria-label="Alterar vencimento" title="Alterar vencimento"><CalendarClock size={14} /></button>}</>
                       )}
                     </td>
-                    <td>{p.descricao}<small className="linha2">{NATUREZAS[p.natureza_pessoal] ?? ''}{p.natureza_pessoal === 'adiantamento' && (p.folha_id ? ' · já descontado na folha' : ` · desconta na folha de ${p.competencia.slice(5, 7)}/${p.competencia.slice(0, 4)}`)}</small></td>
+                    <td>{p.descricao}<small className="linha2">{NATUREZAS[p.natureza_pessoal] ?? ''}{p.natureza_pessoal === 'adiantamento' && (p.folha_id ? ' · já descontado do salário' : ` · será descontado do salário de ${p.competencia.slice(5, 7)}/${p.competencia.slice(0, 4)}`)}</small></td>
                     <td className="direita">{dinheiro(p.valor_centavos)}</td>
                     <td>
                       {!aberto ? <span className="situacao etapa-concluido">Pago{p.ultima_baixa ? ` em ${dataBR(p.ultima_baixa)}` : ''}</span> : atrasado ? <span className="texto-erro">Vencido</span> : p.pago_centavos ? 'Parcial' : 'A pagar'}
@@ -400,7 +383,7 @@ export function FuncionarioDetalhe() {
   );
 }
 
-// ---------------- Folha do mês ----------------
+// ---------------- Fechar o mês ----------------
 
 interface ItemFolha {
   funcionario_id: number;
@@ -410,8 +393,6 @@ interface ItemFolha {
   salario_centavos?: number;
   adiantamentos_centavos: number;
   bruto_centavos?: number;
-  inss_centavos?: number;
-  outros_descontos_centavos?: number;
   liquido_centavos?: number;
 }
 
@@ -420,21 +401,24 @@ export function FolhaMes() {
   const podeEscrever = eu.permissoes.financeiro === 'escrita';
   const [params, setParams] = useSearchParams();
   const competencia = params.get('mes') ?? mesAtual();
-  const [d, setD] = useState<{ fechada: boolean; itens: ItemFolha[]; vencimentos?: { salario: string; fgts: string; inss: string }; contas?: Pagamento[]; algum_pago?: boolean; folha?: { bruto_centavos: number; liquido_centavos: number; fgts_centavos: number; inss_centavos: number } } | null>(null);
-  const [linhas, setLinhas] = useState<Record<number, { bruto: string; inss: string; outros: string; incluir: boolean }>>({});
-  const [fgts, setFgts] = useState<string | null>(null);
-  const [inssGuia, setInssGuia] = useState<string | null>(null);
-  const [venc, setVenc] = useState({ salario: '', fgts: '', inss: '' });
+  const [d, setD] = useState<{ fechada: boolean; itens: ItemFolha[]; vencimentos?: { salario: string; fgts: string; inss: string }; contas?: Pagamento[]; algum_pago?: boolean; folha?: { liquido_centavos: number; fgts_centavos: number; inss_centavos: number } } | null>(null);
+  const [recebe, setRecebe] = useState<Record<number, string>>({});
+  const [fora, setFora] = useState<Record<number, boolean>>({});
+  const [fgts, setFgts] = useState('');
+  const [inss, setInss] = useState('');
+  const [dataSal, setDataSal] = useState('');
+  const [dataGuia, setDataGuia] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
   const carregar = () =>
     api.get<NonNullable<typeof d>>(`/funcionarios/folha/${competencia}`).then((r) => {
       setD(r);
-      setLinhas(Object.fromEntries(r.itens.map((i) => [i.funcionario_id, { bruto: centavosParaTexto(i.salario_centavos ?? 0), inss: '', outros: '', incluir: true }])));
-      setFgts(null);
-      setInssGuia(null);
-      if (r.vencimentos) setVenc(r.vencimentos);
+      setRecebe(Object.fromEntries(r.itens.map((i) => [i.funcionario_id, centavosParaTexto(Math.max(0, (i.salario_centavos ?? 0) - i.adiantamentos_centavos))])));
+      setFora({});
+      setFgts(centavosParaTexto(Math.round(r.itens.reduce((s, i) => s + (i.salario_centavos ?? 0), 0) * 0.08)));
+      setInss('');
+      if (r.vencimentos) { setDataSal(r.vencimentos.salario); setDataGuia(r.vencimentos.fgts); }
     });
   useEffect(() => {
     setD(null);
@@ -443,37 +427,24 @@ export function FolhaMes() {
   }, [competencia]);
 
   const num = (s: string) => (s.trim() ? lerDinheiro(s) ?? NaN : 0);
-  const calc = useMemo(() => {
-    if (!d || d.fechada) return null;
-    const itens = d.itens.filter((i) => linhas[i.funcionario_id]?.incluir).map((i) => {
-      const l = linhas[i.funcionario_id];
-      const bruto = num(l.bruto), inss = num(l.inss), outros = num(l.outros);
-      return { i, bruto, inss, outros, liquido: bruto - inss - outros - i.adiantamentos_centavos };
-    });
-    const bruto = itens.reduce((s, x) => s + (x.bruto || 0), 0);
-    const inssDesc = itens.reduce((s, x) => s + (x.inss || 0), 0);
-    return { itens, bruto, inssDesc, liquido: itens.reduce((s, x) => s + x.liquido, 0), fgtsAuto: Math.round(bruto * 0.08) };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [d, linhas]);
-
-  const fgtsValor = fgts != null ? num(fgts) : calc?.fgtsAuto ?? 0;
-  const inssValor = inssGuia != null ? num(inssGuia) : calc?.inssDesc ?? 0;
+  const ativos = (d?.itens ?? []).filter((i) => !fora[i.funcionario_id]);
+  const totalSal = ativos.reduce((s, i) => s + (num(recebe[i.funcionario_id] ?? '') || 0), 0);
+  const totalGuias = (num(fgts) || 0) + (num(inss) || 0);
 
   async function fechar() {
-    if (!calc) return;
     setErro(null);
-    if (calc.itens.some((x) => Number.isNaN(x.bruto) || Number.isNaN(x.inss) || Number.isNaN(x.outros)) || Number.isNaN(fgtsValor) || Number.isNaN(inssValor)) return setErro('Confira os valores digitados.');
-    const neg = calc.itens.find((x) => x.liquido < 0);
-    if (neg) return setErro(`O líquido de ${neg.i.nome} ficou negativo.`);
-    if (!confirm(`Fechar a folha de ${rotuloMes(competencia)} e lançar ${dinheiro(calc.liquido + fgtsValor + inssValor)} no contas a pagar?`)) return;
+    const valores = ativos.map((i) => ({ i, v: num(recebe[i.funcionario_id] ?? '') }));
+    if (valores.some((x) => Number.isNaN(x.v)) || Number.isNaN(num(fgts)) || Number.isNaN(num(inss))) return setErro('Confira os valores digitados.');
+    if (!confirm(`Lançar ${dinheiro(totalSal + totalGuias)} no contas a pagar (salários de ${rotuloMes(competencia)} e guias)?`)) return;
     setEnviando(true);
     try {
       await api.post(`/funcionarios/folha/${competencia}`, {
-        itens: calc.itens.map((x) => ({ funcionario_id: x.i.funcionario_id, bruto_centavos: x.bruto, inss_centavos: x.inss, outros_descontos_centavos: x.outros })),
-        fgts_centavos: fgtsValor, inss_guia_centavos: inssValor,
-        vencimento_salario: venc.salario, vencimento_fgts: venc.fgts, vencimento_inss: venc.inss,
+        // O custo do mês = o que cada um recebe + os vales já pagos + as guias.
+        itens: valores.map(({ i, v }) => ({ funcionario_id: i.funcionario_id, bruto_centavos: v + i.adiantamentos_centavos, inss_centavos: 0, outros_descontos_centavos: 0 })),
+        fgts_centavos: num(fgts), inss_guia_centavos: num(inss),
+        vencimento_salario: dataSal, vencimento_fgts: dataGuia, vencimento_inss: dataGuia,
       });
-      avisar('Folha fechada e lançada no contas a pagar.');
+      avisar('Mês fechado. Salários e guias estão no contas a pagar.');
       carregar();
     } catch (err) {
       setErro(erroDe(err));
@@ -482,10 +453,10 @@ export function FolhaMes() {
     }
   }
   async function reabrir() {
-    if (!confirm('Reabrir a folha? Os salários e guias lançados por ela serão apagados do contas a pagar (os adiantamentos continuam).')) return;
+    if (!confirm('Reabrir o mês? Os salários e guias lançados serão apagados do contas a pagar (os vales continuam).')) return;
     try {
       await api.delete(`/funcionarios/folha/${competencia}`);
-      avisar('Folha reaberta.');
+      avisar('Mês reaberto.');
       carregar();
     } catch (err) {
       avisar(erroDe(err), 'erro');
@@ -496,20 +467,19 @@ export function FolhaMes() {
     const dt = new Date(a, m - 1 + delta, 1);
     setParams({ mes: `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}` }, { replace: true });
   };
-  const setL = (id: number, k: 'bruto' | 'inss' | 'outros') => (e: { target: { value: string } }) => setLinhas({ ...linhas, [id]: { ...linhas[id], [k]: e.target.value } });
 
   return (
     <>
-      <p className="trilha"><Link to="/funcionarios">Funcionários</Link> / Folha</p>
+      <p className="trilha"><Link to="/funcionarios">Funcionários</Link> / Fechar o mês</p>
       <div className="cabecalho-pagina">
         <div>
-          <h1>Folha de {rotuloMes(competencia)}</h1>
-          <p className="sub">Confira os valores com a folha do contador. Ao fechar, o líquido de cada um e as guias de FGTS e INSS vão para o contas a pagar, na DRE deste mês.</p>
+          <h1>Fechar o mês</h1>
+          <p className="sub">Salários de <strong>{rotuloMes(competencia)}</strong>.</p>
         </div>
-        <div className="acoes">
-          <button className="secundario" onClick={() => mudarMes(-1)}>← Mês anterior</button>
-          <input type="month" value={competencia} onChange={(e) => e.target.value && setParams({ mes: e.target.value }, { replace: true })} aria-label="Mês" />
-          <button className="secundario" onClick={() => mudarMes(1)}>Próximo →</button>
+        <div className="acoes seletor-mes">
+          <button className="secundario" onClick={() => mudarMes(-1)} aria-label="Mês anterior">←</button>
+          <strong>{rotuloMes(competencia)}</strong>
+          <button className="secundario" onClick={() => mudarMes(1)} aria-label="Próximo mês">→</button>
         </div>
       </div>
       {erro && <div className="aviso erro">{erro}</div>}
@@ -517,116 +487,71 @@ export function FolhaMes() {
       {!d ? (
         <div className="cartao vazio">Carregando…</div>
       ) : d.fechada ? (
-        <>
-          <div className="aviso ok"><Check size={16} /><span>Folha fechada. Salários e guias estão no contas a pagar; quite por aqui ou no financeiro.</span></div>
-          <div className="grade-kpi">
-            <div className="cartao kpi"><span>Bruto</span><strong>{dinheiro(d.folha!.bruto_centavos)}</strong></div>
-            <div className="cartao kpi"><span>Líquido a pagar</span><strong>{dinheiro(d.folha!.liquido_centavos)}</strong></div>
-            <div className="cartao kpi"><span>FGTS</span><strong>{dinheiro(d.folha!.fgts_centavos)}</strong></div>
-            <div className="cartao kpi"><span>INSS</span><strong>{dinheiro(d.folha!.inss_centavos)}</strong></div>
-          </div>
-          <section className="cartao">
-            <h2>Funcionários</h2>
-            <table className="tabela compacta">
-              <thead><tr><th>Nome</th><th className="direita">Bruto</th><th className="direita">INSS</th><th className="direita">Outros desc.</th><th className="direita">Adiantamentos</th><th className="direita">Líquido</th></tr></thead>
-              <tbody>
-                {d.itens.map((i) => (
-                  <tr key={i.funcionario_id}>
-                    <td><Link to={`/funcionarios/${i.funcionario_id}`}>{i.nome}</Link></td>
-                    <td className="direita">{dinheiro(i.bruto_centavos!)}</td>
-                    <td className="direita">{dinheiro(i.inss_centavos!)}</td>
-                    <td className="direita">{dinheiro(i.outros_descontos_centavos!)}</td>
-                    <td className="direita">{dinheiro(i.adiantamentos_centavos)}</td>
-                    <td className="direita"><strong>{dinheiro(i.liquido_centavos!)}</strong></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-          <section className="cartao">
-            <h2>Lançado no contas a pagar</h2>
-            <table className="tabela compacta">
-              <thead><tr><th>Vencimento</th><th>Descrição</th><th className="direita">Valor</th><th>Situação</th></tr></thead>
-              <tbody>
-                {d.contas!.filter((c) => c.natureza_pessoal !== 'adiantamento').map((c) => (
-                  <tr key={c.id}>
-                    <td>{dataBR(c.vencimento)}</td>
-                    <td><Link to={`/financeiro/lancamento/${c.id}`}>{c.descricao}</Link></td>
-                    <td className="direita">{dinheiro(c.valor_centavos)}</td>
-                    <td>{c.saldo_centavos === 0 ? <span className="situacao etapa-concluido">Pago</span> : 'A pagar'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {podeEscrever && !d.algum_pago && <button className="secundario" onClick={reabrir} style={{ marginTop: '0.8rem' }}><Undo2 size={15} /> Reabrir folha para corrigir</button>}
-          </section>
-        </>
+        <section className="cartao">
+          <div className="aviso ok"><Check size={16} /><span>Este mês já foi fechado. Estes pagamentos estão no contas a pagar:</span></div>
+          <table className="tabela compacta">
+            <thead><tr><th>Pagar em</th><th>O quê</th><th className="direita">Valor</th><th>Situação</th></tr></thead>
+            <tbody>
+              {d.contas!.filter((c) => c.natureza_pessoal !== 'adiantamento').map((c) => (
+                <tr key={c.id}>
+                  <td>{dataBR(c.vencimento)}</td>
+                  <td><Link to={`/financeiro/lancamento/${c.id}`}>{c.descricao}</Link></td>
+                  <td className="direita">{dinheiro(c.valor_centavos)}</td>
+                  <td>{c.saldo_centavos === 0 ? <span className="situacao etapa-concluido">Pago</span> : 'A pagar'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {podeEscrever && !d.algum_pago && <button className="link-acao" onClick={reabrir} style={{ marginTop: '0.8rem' }}><Undo2 size={14} /> Errei, quero reabrir o mês</button>}
+        </section>
       ) : !d.itens.length ? (
-        <div className="cartao estado-vazio"><UserRound size={32} /><strong>Nenhum funcionário ativo</strong><Link to="/funcionarios">Cadastre os funcionários</Link> para montar a folha.</div>
+        <div className="cartao estado-vazio"><UserRound size={32} /><strong>Nenhum funcionário ativo</strong><Link to="/funcionarios">Cadastre os funcionários</Link> primeiro.</div>
       ) : (
         <>
-          <section className="cartao">
-            <h2>Salários do mês</h2>
-            <div className="tabela-rolavel">
-              <table className="tabela compacta folha-tabela">
-                <thead>
-                  <tr><th /><th>Funcionário</th><th className="direita">Salário bruto + extras</th><th className="direita">INSS descontado</th><th className="direita">Outros descontos</th><th className="direita">Adiantamentos</th><th className="direita">Líquido</th></tr>
-                </thead>
-                <tbody>
-                  {d.itens.map((i) => {
-                    const l = linhas[i.funcionario_id];
-                    if (!l) return null;
-                    const x = calc?.itens.find((y) => y.i.funcionario_id === i.funcionario_id);
-                    return (
-                      <tr key={i.funcionario_id} className={l.incluir ? '' : 'inativo'}>
-                        <td><input type="checkbox" checked={l.incluir} onChange={(e) => setLinhas({ ...linhas, [i.funcionario_id]: { ...l, incluir: e.target.checked } })} aria-label={`Incluir ${i.nome}`} /></td>
-                        <td><strong>{i.nome}</strong><small className="linha2">{[i.funcao, SETOR[i.setor]].filter(Boolean).join(' · ')}</small></td>
-                        <td className="direita"><input className="valor" value={l.bruto} onChange={setL(i.funcionario_id, 'bruto')} inputMode="decimal" disabled={!l.incluir} /></td>
-                        <td className="direita"><input className="valor" value={l.inss} onChange={setL(i.funcionario_id, 'inss')} inputMode="decimal" placeholder="0,00" disabled={!l.incluir} /></td>
-                        <td className="direita"><input className="valor" value={l.outros} onChange={setL(i.funcionario_id, 'outros')} inputMode="decimal" placeholder="0,00" disabled={!l.incluir} /></td>
-                        <td className="direita">{i.adiantamentos_centavos ? <span className="texto-erro">− {dinheiro(i.adiantamentos_centavos)}</span> : '—'}</td>
-                        <td className="direita"><strong className={x && x.liquido < 0 ? 'texto-erro' : ''}>{x && !Number.isNaN(x.liquido) ? dinheiro(x.liquido) : '—'}</strong></td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+          <section className="cartao passo-mes">
+            <h2><span className="num-passo">1</span> Quanto cada um vai receber</h2>
+            <p className="suave pequeno">Já vem o salário menos os vales do mês. Se o contador mandou outro valor (valor líquido do recibo), é só trocar.</p>
+            <div className="lista-recebe">
+              {d.itens.map((i) => (
+                <div key={i.funcionario_id} className={`recebe-linha ${fora[i.funcionario_id] ? 'fora' : ''}`}>
+                  <div>
+                    <strong>{i.nome}</strong>
+                    <small className="suave">Salário {dinheiro(i.salario_centavos ?? 0)}{i.adiantamentos_centavos ? ` · vales ${dinheiro(i.adiantamentos_centavos)}` : ''}</small>
+                  </div>
+                  {fora[i.funcionario_id] ? (
+                    <button className="link-acao" onClick={() => setFora({ ...fora, [i.funcionario_id]: false })}>incluir de novo</button>
+                  ) : (
+                    <>
+                      <label className="campo-valor"><span>R$</span><input value={recebe[i.funcionario_id] ?? ''} onChange={(e) => setRecebe({ ...recebe, [i.funcionario_id]: e.target.value })} inputMode="decimal" aria-label={`Valor a pagar para ${i.nome}`} /></label>
+                      <button className="icone remover" onClick={() => setFora({ ...fora, [i.funcionario_id]: true })} aria-label={`Não pagar ${i.nome} neste mês`} title="Não incluir neste mês"><X size={15} /></button>
+                    </>
+                  )}
+                </div>
+              ))}
             </div>
-            <p className="suave pequeno">Os adiantamentos com “desconta na folha de {competencia.slice(5)}/{competencia.slice(0, 4)}” já aparecem descontados. Horas extras, comissão ou faltas: ajuste o bruto ou use “outros descontos”.</p>
           </section>
 
-          <div className="duas-colunas-iguais">
-            <section className="cartao">
-              <h2>Guias (encargos)</h2>
-              <div className="grade-campos">
-                <label className="campo metade">
-                  <span>FGTS (R$)</span>
-                  <input value={fgts ?? centavosParaTexto(calc?.fgtsAuto ?? 0)} onChange={(e) => setFgts(e.target.value)} inputMode="decimal" />
-                  <small>8% do bruto, calculado. Ajuste se a guia vier diferente.</small>
-                </label>
-                <label className="campo metade">
-                  <span>INSS da guia (R$)</span>
-                  <input value={inssGuia ?? centavosParaTexto(calc?.inssDesc ?? 0)} onChange={(e) => setInssGuia(e.target.value)} inputMode="decimal" />
-                  <small>Soma do INSS descontado. Some a parte da empresa, se houver.</small>
-                </label>
-              </div>
-            </section>
-            <section className="cartao">
-              <h2>Vencimentos</h2>
-              <div className="grade-campos">
-                <label className="campo inteira"><span>Salários (5º dia útil)</span><input type="date" value={venc.salario} onChange={(e) => setVenc({ ...venc, salario: e.target.value })} /></label>
-                <label className="campo metade"><span>FGTS</span><input type="date" value={venc.fgts} onChange={(e) => setVenc({ ...venc, fgts: e.target.value })} /></label>
-                <label className="campo metade"><span>INSS</span><input type="date" value={venc.inss} onChange={(e) => setVenc({ ...venc, inss: e.target.value })} /></label>
-              </div>
-            </section>
-          </div>
+          <section className="cartao passo-mes">
+            <h2><span className="num-passo">2</span> Guias que o contador mandou</h2>
+            <div className="grade-campos">
+              <label className="campo metade"><span>FGTS (R$)</span><input value={fgts} onChange={(e) => setFgts(e.target.value)} inputMode="decimal" /><small>Já vem 8% dos salários. Troque pelo valor da guia.</small></label>
+              <label className="campo metade"><span>INSS (R$)</span><input value={inss} onChange={(e) => setInss(e.target.value)} inputMode="decimal" placeholder="0,00" /><small>Valor da guia do INSS (DCTFWeb). Se não tiver, deixe em branco.</small></label>
+            </div>
+          </section>
+
+          <section className="cartao passo-mes">
+            <h2><span className="num-passo">3</span> Quando vai pagar</h2>
+            <div className="grade-campos">
+              <label className="campo metade"><span>Salários</span><input type="date" value={dataSal} onChange={(e) => setDataSal(e.target.value)} /><small>Sugestão: 5º dia útil.</small></label>
+              <label className="campo metade"><span>Guias</span><input type="date" value={dataGuia} onChange={(e) => setDataGuia(e.target.value)} /><small>Normalmente dia 20.</small></label>
+            </div>
+          </section>
 
           <section className="cartao resumo-folha">
-            <div><span>Líquido dos salários</span><strong>{dinheiro(calc?.liquido ?? 0)}</strong></div>
-            <div><span>FGTS</span><strong>{dinheiro(Number.isNaN(fgtsValor) ? 0 : fgtsValor)}</strong></div>
-            <div><span>INSS</span><strong>{dinheiro(Number.isNaN(inssValor) ? 0 : inssValor)}</strong></div>
-            <div className="total"><span>Custo da folha na DRE</span><strong>{dinheiro((calc?.bruto ?? 0) + (Number.isNaN(fgtsValor) ? 0 : fgtsValor) + Math.max(0, (Number.isNaN(inssValor) ? 0 : inssValor) - (calc?.inssDesc ?? 0)))}</strong></div>
-            {podeEscrever && <button onClick={fechar} disabled={enviando || !calc?.itens.length}><Check size={16} /> {enviando ? 'Fechando…' : 'Fechar folha e lançar'}</button>}
+            <div><span>Salários</span><strong>{dinheiro(totalSal)}</strong></div>
+            <div><span>Guias</span><strong>{dinheiro(totalGuias)}</strong></div>
+            <div className="total"><span>Total a lançar</span><strong>{dinheiro(totalSal + totalGuias)}</strong></div>
+            {podeEscrever && <button onClick={fechar} disabled={enviando || !ativos.length}><Check size={16} /> {enviando ? 'Lançando…' : 'Lançar no contas a pagar'}</button>}
           </section>
         </>
       )}

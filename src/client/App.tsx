@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentType } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import {
-  AppWindow, ArrowDownLeft, ArrowUpRight, ChartColumn, ChevronsUpDown, Columns3, FileText, Keyboard, Landmark, Layers,
-  LayoutDashboard, LogOut, Coins, HardHat, Sparkles, BadgePercent, Target, Menu, X, GraduationCap, UserPlus, KeyRound, Search, Settings, TrendingUp, Users, Wallet,
+  AppWindow, ChartColumn, ChevronsUpDown, Columns3, FileText, Keyboard, Landmark, Layers,
+  LayoutDashboard, LogOut, Coins, HardHat, ArrowLeftRight, Sparkles, BadgePercent, Target, Menu, X, GraduationCap, UserPlus, KeyRound, Search, Settings, TrendingUp, Users, Wallet,
 } from 'lucide-react';
 import { api, type Eu } from './api';
 import { Login, type ModoLogin } from './paginas/Login';
@@ -61,8 +61,7 @@ const MENU: { grupo: string; itens: ItemMenu[] }[] = [
     grupo: 'Financeiro',
     itens: [
       { caminho: '/financeiro', rotulo: 'Visão geral', icone: Wallet, modulo: 'financeiro', exato: true },
-      { caminho: '/financeiro/receber', rotulo: 'A receber', icone: ArrowDownLeft, modulo: 'financeiro' },
-      { caminho: '/financeiro/pagar', rotulo: 'A pagar', icone: ArrowUpRight, modulo: 'financeiro' },
+      { caminho: '/financeiro/lancamentos', rotulo: 'Lançamentos', icone: ArrowLeftRight, modulo: 'financeiro' },
       { caminho: '/financeiro/contas', rotulo: 'Contas bancárias', icone: Landmark, modulo: 'financeiro' },
       { caminho: '/financeiro/comissoes', rotulo: 'Comissões', icone: BadgePercent, modulo: 'financeiro' },
       { caminho: '/funcionarios', rotulo: 'Funcionários', icone: HardHat, modulo: 'financeiro' },
@@ -227,6 +226,7 @@ function Casca({ aoSair }: { aoSair: () => void }) {
           {eu.permissoes.financeiro && (
             <>
               <Route path="/financeiro" element={<PainelFinanceiro />} />
+              <Route path="/financeiro/lancamentos" element={<Lancamentos key="todos" />} />
               <Route path="/financeiro/receber" element={<Lancamentos key="receber" tipo="receber" />} />
               <Route path="/financeiro/pagar" element={<Lancamentos key="pagar" tipo="pagar" />} />
               <Route path="/financeiro/lancamento/:id" element={<AbrirLancamento />} />

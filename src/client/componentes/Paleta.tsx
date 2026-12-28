@@ -39,6 +39,8 @@ export const NAVEGACAO: Comando[] = [
   { id: 'a-cli', titulo: 'Novo cliente', icone: Plus, grupo: 'Criar', ir: '/cadastros/clientes?novo=1', atalho: 'n c', modulo: 'cadastros' },
   { id: 'a-usu', titulo: 'Novo usuário (dar acesso a alguém)', icone: Plus, grupo: 'Criar', ir: '/configuracoes/usuarios?novo=1', atalho: 'n u', modulo: 'usuarios' },
   { id: 'n-rel', titulo: 'Relatório de contas (imprimir / PDF)', icone: FileText, grupo: 'Ir para', ir: '/financeiro/relatorio', modulo: 'financeiro' },
+  { id: 'n-lan', titulo: 'Lançamentos (a pagar e a receber)', icone: ArrowUpRight, grupo: 'Ir para', ir: '/financeiro/lancamentos', atalho: 'g l', modulo: 'financeiro' },
+  { id: 'a-vale', titulo: 'Novo vale de funcionário', icone: Plus, grupo: 'Criar', ir: '/financeiro/lancamentos?novo=vale', atalho: 'n v', modulo: 'financeiro' },
   { id: 'a-des', titulo: 'Nova despesa (conta a pagar)', icone: Plus, grupo: 'Criar', ir: '/financeiro/pagar?novo=1', atalho: 'n d', modulo: 'financeiro' },
   { id: 'a-rec', titulo: 'Nova receita (conta a receber)', icone: Plus, grupo: 'Criar', ir: '/financeiro/receber?novo=1', modulo: 'financeiro' },
   { id: 'a-mat', titulo: 'Novo material', icone: Plus, grupo: 'Criar', ir: '/cadastros/materiais?novo=1', modulo: 'cadastros' },

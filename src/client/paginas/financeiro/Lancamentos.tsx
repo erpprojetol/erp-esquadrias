@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDownLeft, ArrowUpRight, Inbox, Plus, Printer, Search, Users } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, HandCoins, Inbox, Plus, Printer, Search, Users } from 'lucide-react';
 import { avisar } from '../../componentes/Toast';
 import { api, ErroApi } from '../../api';
 import { useEu } from '../../App';
@@ -17,6 +17,9 @@ export interface Lancamento {
   cliente_nome: string | null;
   fornecedor_id: number | null;
   fornecedor_nome: string | null;
+  funcionario_id?: number | null;
+  funcionario_nome?: string | null;
+  natureza_pessoal?: string | null;
   pedido_id: number | null;
   pedido_numero: string | null;
   parcela_pedido_id: number | null;
@@ -79,8 +82,8 @@ const SITUACOES = [
 const hojeLocal = () => new Date().toLocaleDateString('en-CA');
 
 function useOpcoes() {
-  const [o, setO] = useState<{ categorias: Opcao[]; centros: Opcao[]; contas: Opcao[]; clientes: Opcao[]; fornecedores: Opcao[]; pedidos: Opcao[] }>({
-    categorias: [], centros: [], contas: [], clientes: [], fornecedores: [], pedidos: [],
+  const [o, setO] = useState<{ categorias: Opcao[]; centros: Opcao[]; contas: Opcao[]; clientes: Opcao[]; fornecedores: Opcao[]; pedidos: Opcao[]; funcionarios: Opcao[] }>({
+    categorias: [], centros: [], contas: [], clientes: [], fornecedores: [], pedidos: [], funcionarios: [],
   });
   useEffect(() => {
     Promise.all([
@@ -90,17 +93,23 @@ function useOpcoes() {
       api.get<Opcao[]>('/cadastros/clientes?situacao=ativos&limite=1000'),
       api.get<Opcao[]>('/cadastros/fornecedores?situacao=ativos&limite=1000'),
       api.get<any[]>('/pedidos').catch(() => []),
-    ]).then(([categorias, centros, contas, clientes, fornecedores, pedidos]) =>
-      setO({ categorias, centros, contas, clientes, fornecedores, pedidos: pedidos.map((p) => ({ id: p.id, nome: `${p.numero} · ${p.cliente_nome}${p.obra_nome ? ' · ' + p.obra_nome : ''}` })) }),
+      api.get<Opcao[]>('/funcionarios?situacao=ativos').catch(() => []),
+    ]).then(([categorias, centros, contas, clientes, fornecedores, pedidos, funcionarios]) =>
+      setO({ categorias, centros, contas, clientes, fornecedores, funcionarios, pedidos: pedidos.map((p) => ({ id: p.id, nome: `${p.numero} · ${p.cliente_nome}${p.obra_nome ? ' · ' + p.obra_nome : ''}` })) }),
     );
   }, []);
   return o;
 }
 
-export function Lancamentos({ tipo }: { tipo: Tipo }) {
+type Novo = 'pagar' | 'receber' | 'vale';
+
+export function Lancamentos({ tipo: tipoRota }: { tipo?: Tipo }) {
   const eu = useEu();
   const podeEscrever = eu.permissoes.financeiro === 'escrita';
+  const [tipo, setTipo] = useState<Tipo | 'todos'>(tipoRota ?? 'todos');
   const receber = tipo === 'receber';
+  const [novoTipo, setNovoTipo] = useState<Novo>('pagar');
+  const [funcInicial, setFuncInicial] = useState('');
   const [situacao, setSituacao] = useState('abertos');
   const [busca, setBusca] = useState('');
   const [de, setDe] = useState('');
@@ -112,8 +121,12 @@ export function Lancamentos({ tipo }: { tipo: Tipo }) {
   const [params, setParams] = useSearchParams();
   const [pedidoInicial, setPedidoInicial] = useState<string>('');
   useEffect(() => {
+    if (params.get('tipo') && ['receber', 'pagar', 'todos'].includes(params.get('tipo')!)) setTipo(params.get('tipo') as Tipo);
     if (params.get('novo') && podeEscrever) {
       setPedidoInicial(params.get('pedido') ?? '');
+      const n = params.get('novo');
+      setNovoTipo(n === 'vale' || n === 'receber' ? n : tipoRota === 'receber' ? 'receber' : 'pagar');
+      setFuncInicial(params.get('funcionario') ?? '');
       setAberto('novo');
       setParams({}, { replace: true });
     } else if (params.get('abrir')) {
@@ -135,28 +148,33 @@ export function Lancamentos({ tipo }: { tipo: Tipo }) {
   }, [tipo, situacao, busca, de, ate]);
 
   const hoje = dados?.hoje ?? hojeLocal();
-  const pessoa = (l: Lancamento) => (receber ? l.cliente_nome : l.fornecedor_nome);
+  const pessoa = (l: Lancamento) => l.funcionario_nome ?? (l.tipo === 'receber' ? l.cliente_nome : l.fornecedor_nome);
+  const novo = (t: Novo) => { setNovoTipo(t); setFuncInicial(''); setPedidoInicial(''); setAberto('novo'); };
 
   return (
     <>
       <div className="cabecalho-pagina">
         <div>
-          <h1>{receber ? 'Contas a receber' : 'Contas a pagar'}</h1>
-          <p className="sub">
-            {receber
-              ? 'As parcelas dos pedidos entram aqui automaticamente na aprovação.'
-              : 'Ligue as compras e despesas ao pedido para ter o custo real de cada obra.'}
-          </p>
+          <h1>Lançamentos</h1>
+          <p className="sub">Contas a pagar, a receber e vales de funcionários. As parcelas dos pedidos entram aqui sozinhas na aprovação.</p>
         </div>
         <div className="acoes">
-          <Link className="botao secundario" to={`/financeiro/relatorio?${new URLSearchParams({ tipo, situacao: situacao === 'cancelados' ? 'todos' : situacao, ...(de ? { de } : {}), ...(ate ? { ate } : {}) })}`}>
+          <Link className="botao secundario" to={`/financeiro/relatorio?${new URLSearchParams({ tipo: tipo === 'todos' ? 'pagar' : tipo, situacao: situacao === 'cancelados' ? 'todos' : situacao, ...(de ? { de } : {}), ...(ate ? { ate } : {}) })}`}>
             <Printer size={16} /> Relatório / PDF
           </Link>
           <Link className="botao secundario" to={`/financeiro/relatorio-pessoa?pessoa=${receber ? 'cliente' : 'fornecedor'}&tipo=${tipo}`}>
             <Users size={16} /> Por pessoa
           </Link>
-          {podeEscrever && <button onClick={() => setAberto('novo')}><Plus size={16} /> {receber ? 'Nova receita' : 'Nova despesa'}</button>}
+          {podeEscrever && <button onClick={() => novo(tipo === 'receber' ? 'receber' : 'pagar')}><Plus size={16} /> Novo lançamento</button>}
         </div>
+      </div>
+
+      <div className="abas abas-tipo">
+        {([['todos', 'Tudo'], ['receber', 'A receber'], ['pagar', 'A pagar']] as const).map(([v, r]) => (
+          <button key={v} className={tipo === v ? 'ativa' : ''} onClick={() => setTipo(v)}>
+            {v === 'receber' ? <ArrowDownLeft size={15} /> : v === 'pagar' ? <ArrowUpRight size={15} /> : null} {r}
+          </button>
+        ))}
       </div>
 
       <div className="barra-ferramentas">
@@ -179,7 +197,7 @@ export function Lancamentos({ tipo }: { tipo: Tipo }) {
         <div className="cartao estado-vazio">
           {receber ? <ArrowDownLeft size={32} /> : <ArrowUpRight size={32} />}
           <strong>{situacao === 'abertos' ? 'Nada em aberto' : 'Nada por aqui'}</strong>
-          {situacao === 'abertos' ? (receber ? 'Nenhuma conta a receber pendente.' : 'Nenhuma conta a pagar pendente.') : 'Nenhum lançamento com esses filtros.'}
+          {situacao === 'abertos' ? 'Nenhuma conta pendente.' : 'Nenhum lançamento com esses filtros.'}
         </div>
       ) : (
         <>
@@ -206,6 +224,7 @@ export function Lancamentos({ tipo }: { tipo: Tipo }) {
                       {venceHoje && <small className="linha2">hoje</small>}
                     </td>
                     <td>
+                      <span className={`marca-tipo ${l.tipo}`} title={l.tipo === 'receber' ? 'A receber' : 'A pagar'}>{l.tipo === 'receber' ? <ArrowDownLeft size={13} /> : <ArrowUpRight size={13} />}</span>
                       <strong>{l.descricao}</strong>
                       <small className="linha2">
                         {[pessoa(l), l.pedido_numero && `Pedido ${l.pedido_numero}`, l.parcela, l.documento && `Doc. ${l.documento}`].filter(Boolean).join(' · ')}
@@ -221,7 +240,7 @@ export function Lancamentos({ tipo }: { tipo: Tipo }) {
                     <td className="direita">
                       {podeEscrever && ['aberto', 'parcial'].includes(l.situacao) && (
                         <button className="secundario pequeno-botao" onClick={(e) => { e.stopPropagation(); setBaixar(l); }}>
-                          {receber ? 'Receber' : 'Pagar'}
+                          {l.tipo === 'receber' ? 'Receber' : 'Pagar'}
                         </button>
                       )}
                     </td>
@@ -240,7 +259,8 @@ export function Lancamentos({ tipo }: { tipo: Tipo }) {
 
       {aberto && (
         <LancamentoModal
-          tipo={tipo}
+          tipo={aberto === 'novo' ? novoTipo : aberto.tipo}
+          funcionarioInicial={funcInicial}
           id={aberto === 'novo' ? null : aberto.id}
           pedidoInicial={aberto === 'novo' ? pedidoInicial : ''}
           opcoes={opcoes}
@@ -256,7 +276,8 @@ export function Lancamentos({ tipo }: { tipo: Tipo }) {
 }
 
 function LancamentoModal(p: {
-  tipo: Tipo;
+  tipo: Novo;
+  funcionarioInicial?: string;
   id: number | null;
   pedidoInicial?: string;
   opcoes: ReturnType<typeof useOpcoes>;
@@ -265,8 +286,11 @@ function LancamentoModal(p: {
   aoMudar: () => void;
   aoBaixar: (l: Lancamento) => void;
 }) {
-  const receber = p.tipo === 'receber';
+  const [tipoNovo, setTipoNovo] = useState<Novo>(p.tipo);
+  const vale = !p.id && tipoNovo === 'vale';
+  const receber = tipoNovo === 'receber';
   const [l, setL] = useState<(Lancamento & { baixas: Baixa[] }) | null>(null);
+  const [funcionario, setFuncionario] = useState(p.funcionarioInicial ?? '');
   const [f, setF] = useState({
     descricao: '', pessoa_id: '', pedido_id: p.pedidoInicial ?? '', categoria_id: '', centro_custo_id: '', conta_bancaria_id: '',
     valor: '', vencimento: hojeLocal(), competencia: '', documento: '', observacoes: '',
@@ -281,6 +305,7 @@ function LancamentoModal(p: {
     if (!p.id) return;
     api.get<Lancamento & { baixas: Baixa[] }>(`/financeiro/lancamentos/${p.id}`).then((x) => {
       setL(x);
+      setTipoNovo(x.tipo);
       setF((f0) => ({
         ...f0,
         descricao: x.descricao,
@@ -296,7 +321,7 @@ function LancamentoModal(p: {
         observacoes: x.observacoes ?? '',
       }));
     });
-  }, [p.id, receber]);
+  }, [p.id]);
 
   const categorias = useMemo(() => p.opcoes.categorias.filter((c) => c.tipo === (receber ? 'receita' : 'despesa')), [p.opcoes.categorias, receber]);
   const editavel = p.podeEscrever && (!l || l.situacao !== 'cancelado');
@@ -308,8 +333,23 @@ function LancamentoModal(p: {
     const valor = lerDinheiro(f.valor);
     if (!valor || Number.isNaN(valor)) return setErro('Informe um valor válido.');
     if (!f.vencimento) return setErro('Informe o vencimento.');
+    if (vale) {
+      if (!funcionario) return setErro('Escolha o funcionário.');
+      if (f.quitar && !f.conta_quitar) return setErro('Escolha a conta do pagamento.');
+      try {
+        await api.post(`/funcionarios/${funcionario}/pagamentos`, {
+          natureza: 'adiantamento', valor_centavos: valor, vencimento: f.vencimento, competencia: f.vencimento.slice(0, 7), descricao: f.descricao || null,
+          quitar: f.quitar ? { data: f.vencimento, conta_bancaria_id: Number(f.conta_quitar), forma: ['pix', 'transferencia', 'dinheiro'].includes(f.forma) ? f.forma : 'outro' } : null,
+        });
+        avisar('Vale lançado. Ele será descontado no fechamento do mês.');
+        p.aoMudar();
+      } catch (err) {
+        setErro(err instanceof ErroApi ? [err.message, ...(err.detalhes?.map((d) => d.mensagem) ?? [])].join(' ') : 'Erro ao salvar.');
+      }
+      return;
+    }
     const corpo: Record<string, unknown> = {
-      tipo: p.tipo,
+      tipo: tipoNovo,
       descricao: f.descricao,
       cliente_id: receber ? num(f.pessoa_id) : null,
       fornecedor_id: receber ? null : num(f.pessoa_id),
@@ -341,7 +381,7 @@ function LancamentoModal(p: {
   }
 
   if (p.id && !l) return null;
-  const titulo = l ? (receber ? 'Conta a receber' : 'Conta a pagar') : receber ? 'Nova receita' : 'Nova despesa';
+  const titulo = l ? (receber ? 'Conta a receber' : 'Conta a pagar') : 'Novo lançamento';
 
   return (
     <Modal
@@ -369,6 +409,37 @@ function LancamentoModal(p: {
           {!l.vencimento && ' O vencimento é definido quando o pedido chegar à etapa combinada, ou você pode definir agora.'}
         </div>
       )}
+      {!l && (
+        <div className="segmentado tipo-lancamento">
+          <button type="button" className={tipoNovo === 'pagar' ? 'ativa' : ''} onClick={() => { setTipoNovo('pagar'); setF({ ...f, categoria_id: '', pessoa_id: '' }); }}><ArrowUpRight size={15} /> Conta a pagar</button>
+          <button type="button" className={tipoNovo === 'receber' ? 'ativa' : ''} onClick={() => { setTipoNovo('receber'); setF({ ...f, categoria_id: '', pessoa_id: '' }); }}><ArrowDownLeft size={15} /> Conta a receber</button>
+          <button type="button" className={tipoNovo === 'vale' ? 'ativa' : ''} onClick={() => { setTipoNovo('vale'); setF({ ...f, quitar: true }); }}><HandCoins size={15} /> Vale de funcionário</button>
+        </div>
+      )}
+      {l?.funcionario_nome && <div className="aviso info"><span>{l.natureza_pessoal === 'adiantamento' ? 'Vale' : 'Pagamento'} do funcionário <strong>{l.funcionario_nome}</strong>.</span></div>}
+      {vale ? (
+        <form id="form-lanc" onSubmit={salvar} className="grade-campos">
+          <label className="campo inteira">
+            <span>Funcionário <span className="obrig">*</span></span>
+            <select value={funcionario} onChange={(e) => setFuncionario(e.target.value)} required autoFocus>
+              <option value="">Escolha…</option>
+              {p.opcoes.funcionarios.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
+            </select>
+            {!p.opcoes.funcionarios.length && <small>Cadastre os funcionários em <Link to="/funcionarios">Funcionários</Link>.</small>}
+          </label>
+          <label className="campo metade"><span>Valor (R$) <span className="obrig">*</span></span><input required value={f.valor} onChange={set('valor')} inputMode="decimal" placeholder="0,00" /></label>
+          <label className="campo metade"><span>Data <span className="obrig">*</span></span><input type="date" required value={f.vencimento} onChange={set('vencimento')} /></label>
+          <label className="campo inteira check"><input type="checkbox" checked={f.quitar} onChange={(e) => setF({ ...f, quitar: e.target.checked })} /><span>Já paguei</span></label>
+          {f.quitar && (
+            <>
+              <label className="campo metade"><span>Saiu da conta</span><select value={f.conta_quitar} onChange={set('conta_quitar')}><option value="">Escolha…</option>{p.opcoes.contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
+              <label className="campo metade"><span>Forma</span><select value={f.forma} onChange={set('forma')}><option value="pix">PIX</option><option value="transferencia">Transferência</option><option value="dinheiro">Dinheiro</option><option value="outro">Outro</option></select></label>
+            </>
+          )}
+          <label className="campo inteira"><span>Observação (opcional)</span><input value={f.descricao} onChange={set('descricao')} maxLength={200} placeholder="Ex.: vale do dia 15" /></label>
+          <p className="campo inteira suave pequeno">O vale vai para a DRE como salário e é descontado sozinho quando você fechar o mês em Funcionários.</p>
+        </form>
+      ) : (
       <form id="form-lanc" onSubmit={salvar}>
         <fieldset disabled={!editavel} className="grade-campos">
           <label className="campo inteira"><span>Descrição <span className="obrig">*</span></span><input required value={f.descricao} onChange={set('descricao')} maxLength={200} /></label>
@@ -387,7 +458,7 @@ function LancamentoModal(p: {
             </select>
           </label>
           <label className="campo metade">
-            <span>Categoria <span className="obrig">*</span></span>
+            <span>Histórico (categoria) <span className="obrig">*</span></span>
             <select required value={f.categoria_id} onChange={set('categoria_id')}>
               <option value="">Escolha…</option>
               {categorias.map((c) => <option key={c.id} value={c.id}>{c.codigo} · {c.nome}</option>)}
@@ -468,6 +539,7 @@ function LancamentoModal(p: {
           <label className="campo inteira"><span>Observações</span><textarea rows={2} value={f.observacoes} onChange={set('observacoes')} maxLength={2000} /></label>
         </fieldset>
       </form>
+      )}
 
       {l && l.baixas.length > 0 && (
         <section className="baixas">
@@ -622,5 +694,5 @@ export function AbrirLancamento() {
     api.get<Lancamento>(`/financeiro/lancamentos/${id}`).then((l) => setTipo(l.tipo)).catch(() => setTipo('pagar'));
   }, [id]);
   if (!tipo) return <div className="cartao vazio"><Inbox size={16} /> Abrindo…</div>;
-  return <Navigate to={`/financeiro/${tipo}?abrir=${id}`} replace />;
+  return <Navigate to={`/financeiro/lancamentos?abrir=${id}`} replace />;
 }

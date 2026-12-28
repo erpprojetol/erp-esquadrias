@@ -106,11 +106,12 @@ const avancar = (iso: string, intervalo: string, n: number) =>
   intervalo === 'semanal' ? somarDias(iso, 7 * n) : intervalo === 'quinzenal' ? somarDias(iso, 15 * n) : intervalo === 'anual' ? somarMeses(iso, 12 * n) : somarMeses(iso, n);
 
 const SQL_LANC = `
-  SELECT l.*, cl.nome AS cliente_nome, f.nome AS fornecedor_nome, pc.codigo AS categoria_codigo, pc.nome AS categoria_nome,
+  SELECT l.*, cl.nome AS cliente_nome, f.nome AS fornecedor_nome, fu.nome AS funcionario_nome, pc.codigo AS categoria_codigo, pc.nome AS categoria_nome,
          cc.nome AS centro_nome, cb.nome AS conta_nome, CASE WHEN p.id IS NULL THEN NULL ELSE printf('%04d/%d', p.seq, p.ano) END AS pedido_numero
   FROM v_lancamentos l
   LEFT JOIN clientes cl ON cl.id = l.cliente_id
   LEFT JOIN fornecedores f ON f.id = l.fornecedor_id
+  LEFT JOIN funcionarios fu ON fu.id = l.funcionario_id
   LEFT JOIN plano_contas pc ON pc.id = l.categoria_id
   LEFT JOIN centros_custo cc ON cc.id = l.centro_custo_id
   LEFT JOIN contas_bancarias cb ON cb.id = l.conta_bancaria_id
@@ -278,7 +279,7 @@ function rotasMovimento() {
     .get('/lancamentos', async (c) => {
       const q = z
         .object({
-          tipo: z.enum(['receber', 'pagar']),
+          tipo: z.enum(['receber', 'pagar', 'todos']).default('todos'),
           situacao: z.enum(['abertos', 'vencidos', 'pagos', 'cancelados', 'todos']).default('abertos'),
           de: data.optional(),
           ate: data.optional(),
@@ -288,8 +289,8 @@ function rotasMovimento() {
         })
         .parse(c.req.query());
       const hoje = hojeBR();
-      const where = ['l.tipo = ?'];
-      const binds: unknown[] = [q.tipo];
+      const where = q.tipo === 'todos' ? ['1 = 1'] : ['l.tipo = ?'];
+      const binds: unknown[] = q.tipo === 'todos' ? [] : [q.tipo];
       if (q.situacao === 'abertos') where.push("l.situacao IN ('aberto', 'parcial')");
       if (q.situacao === 'vencidos') {
         where.push("l.situacao IN ('aberto', 'parcial') AND l.vencimento < ?");
@@ -308,8 +309,8 @@ function rotasMovimento() {
       }
       if (q.busca) {
         const t = `%${q.busca.replace(/[%_]/g, '')}%`;
-        where.push('(l.descricao LIKE ? OR cl.nome LIKE ? OR f.nome LIKE ? OR l.documento LIKE ?)');
-        binds.push(t, t, t, t);
+        where.push('(l.descricao LIKE ? OR cl.nome LIKE ? OR f.nome LIKE ? OR fu.nome LIKE ? OR l.documento LIKE ?)');
+        binds.push(t, t, t, t, t);
       }
       if (q.categoria_id) {
         where.push('l.categoria_id = ?');

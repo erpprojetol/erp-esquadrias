@@ -332,6 +332,7 @@ export function FuncionarioDetalhe() {
         </div>
         {podeEscrever && (
           <div className="acoes">
+            <Link className="botao secundario" to={`/financeiro/relatorio-pessoa?pessoa=funcionario&id=${f.id}`}><ClipboardList size={15} /> Relatório</Link>
             <button className="secundario" onClick={() => setEditar(true)}><Pencil size={15} /> Editar</button>
             <button className="secundario" onClick={() => setNovo('decimo_terceiro')}><Banknote size={15} /> Outro pagamento</button>
             {f.ativo === 1 && <button onClick={() => setNovo('adiantamento')}><HandCoins size={15} /> Novo adiantamento</button>}

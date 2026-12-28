@@ -5,6 +5,9 @@ import { Cadastro } from '../../componentes/Cadastro';
 import { dataBR, Modal } from '../../componentes/Modal';
 import { dinheiro, lerDinheiro, numero, opcoes } from '../../formato';
 import { FORMAS } from './Lancamentos';
+import { Conciliacao } from './Conciliacao';
+import { ArrowLeftRight, FileUp, Landmark, Plus } from 'lucide-react';
+import { avisar } from '../../componentes/Toast';
 
 const TIPOS_CONTA = { corrente: 'Conta corrente', poupanca: 'Poupança', caixa: 'Caixa (dinheiro)', cartao: 'Cartão de crédito', aplicacao: 'Aplicação' };
 
@@ -55,6 +58,14 @@ function Extrato({ conta, aoVoltar }: { conta: { id: number; nome: string }; aoV
   const [ate, setAte] = useState(hoje);
   const [d, setD] = useState<{ saldo_anterior: number; saldo_final: number; movimentos: Mov[] } | null>(null);
   const [transferir, setTransferir] = useState(false);
+  const [aba, setAba] = useState<'movimentos' | 'conciliar'>('movimentos');
+  const [pedirOfx, setPedirOfx] = useState(0);
+  const [pendentesOfx, setPendentesOfx] = useState(0);
+  const [lancar, setLancar] = useState(false);
+  const [saldoInicial, setSaldoInicial] = useState(false);
+  useEffect(() => {
+    api.get<{ totais: Record<string, number> }>(`/extrato?conta_bancaria_id=${conta.id}&situacao=conciliado`).then((r) => setPendentesOfx(r.totais.pendente ?? 0)).catch(() => {});
+  }, [conta.id, aba]);
 
   const carregar = () => api.get<typeof d>(`/financeiro/extrato?conta_id=${conta.id}&de=${de}&ate=${ate}`).then(setD);
   useEffect(() => {
@@ -75,10 +86,24 @@ function Extrato({ conta, aoVoltar }: { conta: { id: number; nome: string }; aoV
       <div className="cabecalho-pagina">
         <div>
           <h1>Extrato · {conta.nome}</h1>
-          <p className="sub">Marque cada movimento conferido com o extrato do banco. O que não bater fica destacado.</p>
+          <p className="sub">Movimentos da conta. Importe o extrato do banco (OFX) para conferir tudo automaticamente.</p>
         </div>
-        {podeEscrever && <button onClick={() => setTransferir(true)}>Transferência entre contas</button>}
+        {podeEscrever && (
+          <div className="acoes">
+            <button className="secundario" onClick={() => setSaldoInicial(true)}><Landmark size={15} /> Saldo inicial</button>
+            <button className="secundario" onClick={() => setTransferir(true)}><ArrowLeftRight size={15} /> Transferência</button>
+            <button className="secundario" onClick={() => { setAba('conciliar'); setPedirOfx((n) => n + 1); }}><FileUp size={15} /> Importar OFX</button>
+            <button onClick={() => setLancar(true)}><Plus size={15} /> Novo lançamento</button>
+          </div>
+        )}
       </div>
+      <div className="abas abas-extrato">
+        <button className={aba === 'movimentos' ? 'ativa' : ''} onClick={() => setAba('movimentos')}>Movimentos</button>
+        <button className={aba === 'conciliar' ? 'ativa' : ''} onClick={() => setAba('conciliar')}>Conciliar com o banco{pendentesOfx ? ` (${pendentesOfx})` : ''}</button>
+      </div>
+      {aba === 'conciliar' ? (
+        <Conciliacao contaFixa={conta.id} pedirImportacao={pedirOfx} />
+      ) : (<>
       <div className="barra-ferramentas">
         <label className="filtro-data">De<input type="date" value={de} onChange={(e) => setDe(e.target.value)} /></label>
         <label className="filtro-data">até<input type="date" value={ate} onChange={(e) => setAte(e.target.value)} /></label>
@@ -102,7 +127,10 @@ function Extrato({ conta, aoVoltar }: { conta: { id: number; nome: string }; aoV
           </tbody>
         </table>
       )}
+      </>)}
       {transferir && <Transferencia origemId={conta.id} aoFechar={() => setTransferir(false)} aoSalvar={() => { setTransferir(false); carregar(); }} />}
+      {lancar && <LancamentoNaConta contaId={conta.id} aoFechar={() => setLancar(false)} aoSalvar={() => { setLancar(false); setAba('movimentos'); carregar(); }} />}
+      {saldoInicial && <SaldoInicial contaId={conta.id} aoFechar={() => setSaldoInicial(false)} aoSalvar={() => { setSaldoInicial(false); carregar(); }} />}
     </>
   );
 }
@@ -266,5 +294,105 @@ export function PrazosEntrega() {
         { rotulo: 'Regra', valor: (r) => `${r.dias} dias ${r.tipo_dias === 'uteis' ? 'úteis' : 'corridos'} a partir da ${r.a_partir === 'medicao' ? 'medição' : 'aprovação'}` },
       ]}
     />
+  );
+}
+
+/** Entrada ou saída já realizada nesta conta (ex.: tarifa, venda no balcão, compra paga no PIX). */
+function LancamentoNaConta({ contaId, aoFechar, aoSalvar }: { contaId: number; aoFechar: () => void; aoSalvar: () => void }) {
+  const [cats, setCats] = useState<{ id: number; codigo: string; nome: string; tipo: string }[]>([]);
+  const [pessoas, setPessoas] = useState<{ cliente: { id: number; nome: string }[]; fornecedor: { id: number; nome: string }[] }>({ cliente: [], fornecedor: [] });
+  const [f, setF] = useState({ tipo: 'pagar' as 'pagar' | 'receber', descricao: '', categoria: '', valor: '', data: new Date().toLocaleDateString('en-CA'), forma: 'pix', pessoa: '', documento: '' });
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => {
+    api.get<typeof cats>('/financeiro/categorias?situacao=ativos&limite=500').then(setCats);
+    api.get<typeof pessoas>('/relatorios/pessoas').then(setPessoas).catch(() => {});
+  }, []);
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const entrada = f.tipo === 'receber';
+  async function salvar(e: FormEvent) {
+    e.preventDefault();
+    const valor = lerDinheiro(f.valor);
+    if (!valor || Number.isNaN(valor)) return setErro('Informe o valor.');
+    try {
+      await api.post('/financeiro/lancamentos', {
+        tipo: f.tipo, descricao: f.descricao, categoria_id: Number(f.categoria) || 0, valor_centavos: valor, vencimento: f.data, competencia: f.data,
+        conta_bancaria_id: contaId, documento: f.documento || null,
+        cliente_id: entrada && f.pessoa ? Number(f.pessoa) : null, fornecedor_id: !entrada && f.pessoa ? Number(f.pessoa) : null,
+        quitar: { data: f.data, conta_bancaria_id: contaId, forma: f.forma },
+      });
+      avisar(entrada ? 'Entrada lançada.' : 'Saída lançada.');
+      aoSalvar();
+    } catch (err) {
+      setErro(err instanceof ErroApi ? [err.message, ...(err.detalhes?.map((x) => x.mensagem) ?? [])].join(' ') : 'Erro.');
+    }
+  }
+  return (
+    <Modal titulo="Novo lançamento nesta conta" aoFechar={aoFechar} rodape={<><span className="espaco" /><button className="secundario" type="button" onClick={aoFechar}>Cancelar</button><button type="submit" form="form-lanc-conta">Lançar</button></>}>
+      {erro && <div className="aviso erro">{erro}</div>}
+      <form id="form-lanc-conta" className="grade-campos" onSubmit={salvar}>
+        <div className="campo inteira">
+          <div className="segmentado">
+            <button type="button" className={!entrada ? 'ativa' : ''} onClick={() => setF({ ...f, tipo: 'pagar', categoria: '', pessoa: '' })}>Saída (pagamento)</button>
+            <button type="button" className={entrada ? 'ativa' : ''} onClick={() => setF({ ...f, tipo: 'receber', categoria: '', pessoa: '' })}>Entrada (recebimento)</button>
+          </div>
+        </div>
+        <label className="campo inteira"><span>Descrição *</span><input value={f.descricao} onChange={set('descricao')} required minLength={2} maxLength={200} placeholder={entrada ? 'Ex.: Venda no balcão' : 'Ex.: Tarifa bancária, compra de parafusos'} autoFocus /></label>
+        <label className="campo metade"><span>Categoria *</span>
+          <select value={f.categoria} onChange={set('categoria')} required>
+            <option value="">Escolha…</option>
+            {cats.filter((c) => c.tipo === (entrada ? 'receita' : 'despesa')).map((c) => <option key={c.id} value={c.id}>{c.codigo} · {c.nome}</option>)}
+          </select>
+        </label>
+        <label className="campo metade"><span>{entrada ? 'Cliente' : 'Fornecedor'} (opcional)</span>
+          <select value={f.pessoa} onChange={set('pessoa')}>
+            <option value="">—</option>
+            {(entrada ? pessoas.cliente : pessoas.fornecedor).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+          </select>
+        </label>
+        <label className="campo metade"><span>Valor (R$) *</span><input value={f.valor} onChange={set('valor')} inputMode="decimal" placeholder="0,00" required /></label>
+        <label className="campo metade"><span>Data</span><input type="date" value={f.data} onChange={set('data')} required /></label>
+        <label className="campo metade"><span>Forma</span><select value={f.forma} onChange={set('forma')}>{Object.entries(FORMAS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        <label className="campo metade"><span>Documento (opcional)</span><input value={f.documento} onChange={set('documento')} maxLength={60} placeholder="NF, recibo…" /></label>
+      </form>
+      <p className="suave pequeno">Fica registrado como já {entrada ? 'recebido' : 'pago'} nesta conta e entra na DRE pela categoria.</p>
+    </Modal>
+  );
+}
+
+/** Saldo da conta no dia em que começou a usar o sistema. */
+function SaldoInicial({ contaId, aoFechar, aoSalvar }: { contaId: number; aoFechar: () => void; aoSalvar: () => void }) {
+  const [conta, setConta] = useState<Record<string, any> | null>(null);
+  const [f, setF] = useState({ valor: '', data: '' });
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => {
+    api.get<Record<string, any>>(`/financeiro/contas/${contaId}`).then((c) => {
+      setConta(c);
+      setF({ valor: (c.saldo_inicial_centavos / 100).toFixed(2).replace('.', ','), data: c.data_saldo_inicial ?? '' });
+    });
+  }, [contaId]);
+  async function salvar(e: FormEvent) {
+    e.preventDefault();
+    const negativo = f.valor.trim().startsWith('-');
+    const absoluto = lerDinheiro(f.valor.replace('-', '') || '0');
+    if (absoluto == null || Number.isNaN(absoluto)) return setErro('Confira o valor.');
+    const valor = negativo ? -absoluto : absoluto;
+    try {
+      const { nome, tipo, banco, agencia, numero: num, observacoes } = conta!;
+      await api.put(`/financeiro/contas/${contaId}`, { nome, tipo, banco, agencia, numero: num, observacoes, saldo_inicial_centavos: valor, data_saldo_inicial: f.data || null });
+      avisar('Saldo inicial atualizado.');
+      aoSalvar();
+    } catch (err) {
+      setErro(err instanceof ErroApi ? [err.message, ...(err.detalhes?.map((x) => x.mensagem) ?? [])].join(' ') : 'Erro.');
+    }
+  }
+  return (
+    <Modal titulo="Saldo inicial da conta" aoFechar={aoFechar} rodape={<><span className="espaco" /><button className="secundario" type="button" onClick={aoFechar}>Cancelar</button><button type="submit" form="form-saldo" disabled={!conta}>Salvar</button></>}>
+      {erro && <div className="aviso erro">{erro}</div>}
+      <form id="form-saldo" className="grade-campos" onSubmit={salvar}>
+        <label className="campo metade"><span>Saldo (R$)</span><input value={f.valor} onChange={(e) => setF({ ...f, valor: e.target.value })} inputMode="decimal" placeholder="0,00" autoFocus /><small>Pode ser negativo (ex.: -1.500,00).</small></label>
+        <label className="campo metade"><span>Na data de</span><input type="date" value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} /></label>
+      </form>
+      <p className="suave pequeno">Use o saldo que o banco mostrava no dia em que você começou a lançar no sistema. Os movimentos a partir dessa data somam e diminuem desse valor.</p>
+    </Modal>
   );
 }

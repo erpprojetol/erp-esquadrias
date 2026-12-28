@@ -860,3 +860,27 @@ button.whatsapp:hover, a.botao.whatsapp:hover { background: #15803d; }
 .resumo-folha button { margin-left: auto; display: inline-flex; align-items: center; gap: 0.35rem; }
 @media screen and (max-width: 640px) { .resumo-folha button { margin-left: 0; width: 100%; justify-content: center; } }
 .grade-campos > .inteira { grid-column: 1 / -1; }
+
+/* Relatório por pessoa (cores) */
+.relatorio-resumo .cor-liquidado { background: #ecfdf3; border-color: #bbf7d0; color: #166534; }
+.relatorio-resumo .cor-aberto { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+.relatorio-resumo .cor-vencido { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+.relatorio-resumo .cor-liquidado span, .relatorio-resumo .cor-aberto span, .relatorio-resumo .cor-vencido span { color: inherit; opacity: 0.85; }
+.legenda-cores { display: flex; gap: 1rem; font-size: 8.5pt; color: #555; margin: -0.3rem 0 0.6rem; }
+.legenda-cores i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; border: 1px solid; }
+.legenda-cores i.cor-liquidado { background: #dcfce7; border-color: #86efac; }
+.legenda-cores i.cor-aberto { background: #fef3c7; border-color: #fcd34d; }
+.legenda-cores i.cor-vencido { background: #fee2e2; border-color: #fca5a5; }
+.tabela-cores tr.linha-liquidado td { background: #f0fdf4; }
+.tabela-cores tr.linha-aberto td { background: #fffbeb; }
+.tabela-cores tr.linha-vencido td { background: #fef2f2; }
+.tabela-cores tr td:first-child { border-left: 4px solid transparent; }
+.tabela-cores tr.linha-liquidado td:first-child { border-left-color: #22c55e; }
+.tabela-cores tr.linha-aberto td:first-child { border-left-color: #f59e0b; }
+.tabela-cores tr.linha-vencido td:first-child { border-left-color: #ef4444; }
+.selo-cor { font-size: 8pt; font-weight: 700; padding: 2px 7px; border-radius: 99px; }
+.selo-cor.liquidado { background: #dcfce7; color: #166534; }
+.selo-cor.aberto { background: #fef3c7; color: #92400e; }
+.selo-cor.vencido { background: #fee2e2; color: #b91c1c; }
+@media print { .tabela-cores td, .selo-cor, .legenda-cores i, .relatorio-resumo div { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+.abas-extrato { margin: -0.3rem 0 1rem; }

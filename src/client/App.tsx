@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import {
   AppWindow, ArrowDownLeft, ArrowUpRight, ChartColumn, ChevronsUpDown, Columns3, FileText, Keyboard, Landmark, Layers,
-  LayoutDashboard, LogOut, Coins, HardHat, Sparkles, BadgePercent, FileUp, Target, Menu, X, GraduationCap, UserPlus, KeyRound, Search, Settings, TrendingUp, Users, Wallet,
+  LayoutDashboard, LogOut, Coins, HardHat, Sparkles, BadgePercent, Target, Menu, X, GraduationCap, UserPlus, KeyRound, Search, Settings, TrendingUp, Users, Wallet,
 } from 'lucide-react';
 import { api, type Eu } from './api';
 import { Login, type ModoLogin } from './paginas/Login';
@@ -19,7 +19,7 @@ import { PainelFinanceiro } from './paginas/financeiro/Painel';
 import { AbrirLancamento, Lancamentos } from './paginas/financeiro/Lancamentos';
 import { RelatorioContas } from './paginas/financeiro/Relatorio';
 import { Comissoes } from './paginas/financeiro/Comissoes';
-import { Conciliacao } from './paginas/financeiro/Conciliacao';
+import { RelatorioPessoa } from './paginas/financeiro/RelatorioPessoa';
 import { Vendas } from './paginas/gestao/Vendas';
 import { Excluidos } from './paginas/vendas/Excluidos';
 import { FolhaMes, FuncionarioDetalhe, Funcionarios } from './paginas/financeiro/Funcionarios';
@@ -64,7 +64,6 @@ const MENU: { grupo: string; itens: ItemMenu[] }[] = [
       { caminho: '/financeiro/receber', rotulo: 'A receber', icone: ArrowDownLeft, modulo: 'financeiro' },
       { caminho: '/financeiro/pagar', rotulo: 'A pagar', icone: ArrowUpRight, modulo: 'financeiro' },
       { caminho: '/financeiro/contas', rotulo: 'Contas bancárias', icone: Landmark, modulo: 'financeiro' },
-      { caminho: '/financeiro/conciliacao', rotulo: 'Conciliação (extrato)', icone: FileUp, modulo: 'financeiro' },
       { caminho: '/financeiro/comissoes', rotulo: 'Comissões', icone: BadgePercent, modulo: 'financeiro' },
       { caminho: '/funcionarios', rotulo: 'Funcionários', icone: HardHat, modulo: 'financeiro' },
     ],
@@ -233,7 +232,8 @@ function Casca({ aoSair }: { aoSair: () => void }) {
               <Route path="/financeiro/lancamento/:id" element={<AbrirLancamento />} />
               <Route path="/financeiro/relatorio" element={<RelatorioContas />} />
               <Route path="/financeiro/comissoes" element={<Comissoes />} />
-              <Route path="/financeiro/conciliacao" element={<Conciliacao />} />
+              <Route path="/financeiro/conciliacao" element={<Navigate to="/financeiro/contas" replace />} />
+              <Route path="/financeiro/relatorio-pessoa" element={<RelatorioPessoa />} />
               <Route path="/vendas" element={<Vendas />} />
               <Route path="/pedidos/excluidos" element={<Excluidos />} />
               <Route path="/funcionarios" element={<Funcionarios />} />

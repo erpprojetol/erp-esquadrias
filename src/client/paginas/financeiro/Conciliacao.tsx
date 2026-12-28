@@ -33,13 +33,13 @@ async function lerArquivo(f: File) {
 }
 
 /** Importação do extrato (OFX) e conciliação com o que já está lançado. */
-export function Conciliacao() {
+export function Conciliacao({ contaFixa, pedirImportacao = 0 }: { contaFixa?: number; pedirImportacao?: number } = {}) {
   const eu = useEu();
   const podeEscrever = eu.permissoes.financeiro === 'escrita';
   const [params, setParams] = useSearchParams();
   const [contas, setContas] = useState<Conta[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
-  const conta = Number(params.get('conta')) || contas[0]?.id || 0;
+  const conta = contaFixa ?? (Number(params.get('conta')) || contas[0]?.id || 0);
   const [aba, setAba] = useState<'pendente' | 'conciliado' | 'ignorado'>('pendente');
   const [dados, setDados] = useState<{ itens: Item[]; totais: Record<string, number> } | null>(null);
   const [importando, setImportando] = useState(false);
@@ -56,6 +56,11 @@ export function Conciliacao() {
     carregar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conta, aba]);
+
+  // O botão "Importar OFX" do extrato abre o seletor de arquivo daqui.
+  useEffect(() => {
+    if (pedirImportacao > 0) arquivo.current?.click();
+  }, [pedirImportacao]);
 
   async function importar(f: File) {
     setImportando(true);
@@ -111,23 +116,26 @@ export function Conciliacao() {
 
   return (
     <>
-      <div className="cabecalho-pagina">
+      <input ref={arquivo} type="file" accept=".ofx,.OFX,application/x-ofx" hidden onChange={(e) => e.target.files?.[0] && importar(e.target.files[0])} />
+      {!contaFixa && <div className="cabecalho-pagina">
         <div>
           <h1>Conciliação bancária</h1>
           <p className="sub">Importe o extrato do banco (arquivo OFX) e confira cada movimentação com o que está lançado no sistema.</p>
         </div>
         {podeEscrever && (
           <div className="acoes">
-            <input ref={arquivo} type="file" accept=".ofx,.OFX,application/x-ofx" hidden onChange={(e) => e.target.files?.[0] && importar(e.target.files[0])} />
             <button onClick={() => arquivo.current?.click()} disabled={!conta || importando}><FileUp size={16} /> {importando ? 'Importando…' : 'Importar extrato OFX'}</button>
           </div>
         )}
-      </div>
+      </div>}
 
       <div className="barra-ferramentas">
-        <select value={conta || ''} onChange={(e) => setParams({ conta: e.target.value }, { replace: true })} aria-label="Conta bancária">
-          {contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-        </select>
+        {!contaFixa && (
+          <select value={conta || ''} onChange={(e) => setParams({ conta: e.target.value }, { replace: true })} aria-label="Conta bancária">
+            {contas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+          </select>
+        )}
+        {contaFixa && importando && <span className="suave">Importando…</span>}
         <div className="abas">
           {(['pendente', 'conciliado', 'ignorado'] as const).map((a) => (
             <button key={a} className={aba === a ? 'ativa' : ''} onClick={() => setAba(a)}>

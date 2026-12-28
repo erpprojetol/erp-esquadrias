@@ -999,3 +999,8 @@ div.campo { display: flex; flex-direction: column; gap: 5px; font-size: 0.82rem;
   .resumo-folha-topo .seletor-mes { display: flex !important; width: 100%; }
   .resumo-folha-topo .seletor-mes .icone { width: 36px !important; flex: none; }
 }
+/* Botões "invisíveis" (nome do funcionário, links): sem o fundo escuro do hover padrão */
+button.func-nome:hover, button.func-nome:focus { background: none; border-color: transparent; color: inherit; }
+button.func-nome:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+button.func-nome:hover .avatar-func { background: var(--borda); }
+button.link-acao:hover, button.link-titulo:hover { background: none; border-color: transparent; color: var(--texto); opacity: 0.75; }

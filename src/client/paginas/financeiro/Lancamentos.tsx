@@ -291,6 +291,9 @@ function LancamentoModal(p: {
   const receber = tipoNovo === 'receber';
   const [l, setL] = useState<(Lancamento & { baixas: Baixa[] }) | null>(null);
   const [funcionario, setFuncionario] = useState(p.funcionarioInicial ?? '');
+  // Pessoas cadastradas na hora, pelo "+ Novo" ao lado do campo.
+  const [novasPessoas, setNovasPessoas] = useState<{ clientes: Opcao[]; fornecedores: Opcao[] }>({ clientes: [], fornecedores: [] });
+  const [cadastrando, setCadastrando] = useState(false);
   const [f, setF] = useState({
     descricao: '', pessoa_id: '', pedido_id: p.pedidoInicial ?? '', categoria_id: '', centro_custo_id: '', conta_bancaria_id: '',
     valor: '', vencimento: hojeLocal(), competencia: '', documento: '', observacoes: '',
@@ -443,13 +446,30 @@ function LancamentoModal(p: {
       <form id="form-lanc" onSubmit={salvar}>
         <fieldset disabled={!editavel} className="grade-campos">
           <label className="campo inteira"><span>Descrição <span className="obrig">*</span></span><input required value={f.descricao} onChange={set('descricao')} maxLength={200} /></label>
-          <label className="campo metade">
-            <span>{receber ? 'Cliente' : 'Fornecedor'}</span>
-            <select value={f.pessoa_id} onChange={set('pessoa_id')}>
-              <option value="">—</option>
-              {(receber ? p.opcoes.clientes : p.opcoes.fornecedores).map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
-            </select>
-          </label>
+          <div className="campo metade">
+            <span className="rotulo-com-acao">
+              {receber ? 'Cliente' : 'Fornecedor'}
+              {editavel && !cadastrando && <button type="button" className="link-acao pequeno" onClick={() => setCadastrando(true)}>+ Novo</button>}
+            </span>
+            {cadastrando ? (
+              <CadastroRapido
+                tipo={receber ? 'cliente' : 'fornecedor'}
+                aoCancelar={() => setCadastrando(false)}
+                aoCriar={(o) => {
+                  setNovasPessoas((n) => (receber ? { ...n, clientes: [...n.clientes, o] } : { ...n, fornecedores: [...n.fornecedores, o] }));
+                  setF((f0) => ({ ...f0, pessoa_id: String(o.id) }));
+                  setCadastrando(false);
+                }}
+              />
+            ) : (
+              <select value={f.pessoa_id} onChange={set('pessoa_id')} aria-label={receber ? 'Cliente' : 'Fornecedor'}>
+                <option value="">—</option>
+                {[...(receber ? p.opcoes.clientes : p.opcoes.fornecedores), ...(receber ? novasPessoas.clientes : novasPessoas.fornecedores)]
+                  .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+                  .map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}
+              </select>
+            )}
+          </div>
           <label className="campo metade">
             <span>Pedido / obra</span>
             <select value={f.pedido_id} onChange={set('pedido_id')} disabled={!!l?.parcela_pedido_id}>
@@ -582,6 +602,45 @@ function LancamentoModal(p: {
         />
       )}
     </Modal>
+  );
+}
+
+/** Cadastro rápido de cliente ou fornecedor sem sair do lançamento (o cadastro completo fica em Clientes e fornecedores). */
+function CadastroRapido({ tipo, aoCancelar, aoCriar }: { tipo: 'cliente' | 'fornecedor'; aoCancelar: () => void; aoCriar: (o: Opcao) => void }) {
+  const [v, setV] = useState({ nome: '', documento: '', telefone: '' });
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  async function salvar() {
+    setErro(null);
+    if (v.nome.trim().length < 2) return setErro('Informe o nome.');
+    const digitos = v.documento.replace(/\D/g, '');
+    setSalvando(true);
+    try {
+      const r = await api.post<{ id: number; nome: string }>(`/cadastros/${tipo === 'cliente' ? 'clientes' : 'fornecedores'}`, {
+        tipo_pessoa: digitos.length === 11 ? 'F' : 'J', nome: v.nome, documento: v.documento || null, telefone: v.telefone || null,
+      });
+      avisar(`${tipo === 'cliente' ? 'Cliente' : 'Fornecedor'} cadastrado.`);
+      aoCriar({ id: r.id, nome: r.nome } as Opcao);
+    } catch (err) {
+      setErro(err instanceof ErroApi ? [err.message, ...(err.detalhes?.map((d) => d.mensagem) ?? [])].join(' ') : 'Erro ao cadastrar.');
+      setSalvando(false);
+    }
+  }
+  // Enter salva este mini cadastro, sem enviar o lançamento.
+  const enter = (e: React.KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); salvar(); } };
+  return (
+    <div className="cadastro-rapido">
+      {erro && <div className="aviso erro">{erro}</div>}
+      <input value={v.nome} onChange={(e) => setV({ ...v, nome: e.target.value })} onKeyDown={enter} placeholder={tipo === 'cliente' ? 'Nome do cliente' : 'Nome / razão social do fornecedor'} maxLength={200} autoFocus aria-label="Nome" />
+      <div className="cr-linha">
+        <input value={v.documento} onChange={(e) => setV({ ...v, documento: e.target.value })} onKeyDown={enter} placeholder="CPF ou CNPJ (opcional)" inputMode="numeric" maxLength={20} aria-label="CPF ou CNPJ" />
+        <input value={v.telefone} onChange={(e) => setV({ ...v, telefone: e.target.value })} onKeyDown={enter} placeholder="Telefone (opcional)" inputMode="tel" maxLength={30} aria-label="Telefone" />
+      </div>
+      <div className="cr-acoes">
+        <button type="button" className="pequeno-botao" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : 'Cadastrar'}</button>
+        <button type="button" className="secundario pequeno-botao" onClick={aoCancelar}>Cancelar</button>
+      </div>
+    </div>
   );
 }
 

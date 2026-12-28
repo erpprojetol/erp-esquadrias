@@ -936,3 +936,9 @@ label.campo-valor input { flex: 1; min-width: 0; width: 100%; }
   .tipo-lancamento button { justify-content: flex-start; }
   .func-linha { text-align: left; }
 }
+.rotulo-com-acao { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; }
+.rotulo-com-acao .link-acao { font-size: 0.8rem; }
+.cadastro-rapido { display: grid; gap: 0.4rem; background: var(--fundo); border: 1px dashed var(--borda-forte, #d4d4d8); border-radius: var(--raio-p); padding: 0.55rem; }
+.cr-linha { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
+.cr-acoes { display: flex; gap: 0.4rem; }
+div.campo { display: flex; flex-direction: column; gap: 5px; font-size: 0.82rem; font-weight: 500; color: var(--texto-2); }

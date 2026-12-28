@@ -6,6 +6,7 @@ import { registrarAuditoria } from '../auditoria';
 import { crud, ErroNegocio } from '../lib/crud';
 import { hojeBR, somarDias, somarMeses } from '../lib/datas';
 import { SQL_SALDOS } from '../lib/financeiro';
+import { sincronizarFolha } from '../lib/folha';
 
 const txt = (max: number) => z.string().trim().max(max).nullish().transform((v) => (v ? v : null));
 const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida');
@@ -183,6 +184,7 @@ function rotasMovimento() {
     .get('/resumo', async (c) => {
       const db = c.env.DB;
       const hoje = hojeBR();
+      await sincronizarFolha(db, hoje.slice(0, 7));
       const em7 = somarDias(hoje, 7);
       const em30 = somarDias(hoje, 30);
       const [contas, totais] = await Promise.all([
@@ -277,6 +279,7 @@ function rotasMovimento() {
     })
 
     .get('/lancamentos', async (c) => {
+      await sincronizarFolha(c.env.DB, hojeBR().slice(0, 7));
       const q = z
         .object({
           tipo: z.enum(['receber', 'pagar', 'todos']).default('todos'),
@@ -413,7 +416,8 @@ function rotasMovimento() {
         db
           .prepare(
             `UPDATE lancamentos SET descricao = ?, cliente_id = ?, fornecedor_id = ?, pedido_id = ?, categoria_id = ?, centro_custo_id = ?,
-               conta_bancaria_id = ?, valor_centavos = ?, vencimento = ?, competencia = ?, documento = ?, observacoes = ?, atualizado_em = ${AGORA}
+               conta_bancaria_id = ?, valor_centavos = ?, vencimento = ?, competencia = ?, documento = ?, observacoes = ?, atualizado_em = ${AGORA},
+               origem_pessoal = CASE WHEN origem_pessoal = 'automatico' AND valor_centavos <> ? THEN 'manual' ELSE origem_pessoal END
              WHERE id = ?`,
           )
           .bind(
@@ -429,11 +433,17 @@ function rotasMovimento() {
             d.competencia ?? antes.competencia,
             d.documento,
             d.observacoes,
+            d.valor_centavos,
             id,
           ),
         ...(antes.parcela_pedido_id ? [db.prepare('UPDATE pedido_parcelas SET vencimento = ? WHERE id = ?').bind(d.vencimento, antes.parcela_pedido_id)] : []),
         auditar(c, 'alterar', 'lancamentos', id, antes, d),
       ]);
+      // Vale alterado: o salário automático do mês recalcula.
+      if (antes.natureza_pessoal === 'adiantamento') {
+        await sincronizarFolha(db, antes.competencia.slice(0, 7), true);
+        if (d.competencia && d.competencia.slice(0, 7) !== antes.competencia.slice(0, 7)) await sincronizarFolha(db, d.competencia.slice(0, 7), true);
+      }
       return c.json({ ok: true });
     })
 
@@ -446,9 +456,16 @@ function rotasMovimento() {
       if (l.pago_centavos > 0) throw new ErroNegocio(400, 'Estorne os pagamentos/recebimentos antes de cancelar.');
       if (l.cancelado) throw new ErroNegocio(400, 'Já está cancelado.');
       await db.batch([
-        db.prepare(`UPDATE lancamentos SET cancelado = 1, motivo_cancelamento = ?, atualizado_em = ${AGORA} WHERE id = ?`).bind(motivo, id),
+        // Conta automática cancelada à mão não volta sozinha.
+        db
+          .prepare(
+            `UPDATE lancamentos SET cancelado = 1, motivo_cancelamento = ?, atualizado_em = ${AGORA},
+               origem_pessoal = CASE WHEN origem_pessoal = 'automatico' THEN 'manual' ELSE origem_pessoal END WHERE id = ?`,
+          )
+          .bind(motivo, id),
         auditar(c, 'cancelar', 'lancamentos', id, { cancelado: 0 }, { cancelado: 1, motivo }),
       ]);
+      if (l.natureza_pessoal === 'adiantamento') await sincronizarFolha(db, l.competencia.slice(0, 7), true);
       return c.json({ ok: true });
     })
 

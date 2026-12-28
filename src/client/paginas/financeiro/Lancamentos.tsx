@@ -440,7 +440,7 @@ function LancamentoModal(p: {
             </>
           )}
           <label className="campo inteira"><span>Observação (opcional)</span><input value={f.descricao} onChange={set('descricao')} maxLength={200} placeholder="Ex.: vale do dia 15" /></label>
-          <p className="campo inteira suave pequeno">O vale vai para a DRE como salário e é descontado sozinho quando você fechar o mês em Funcionários.</p>
+          <p className="campo inteira suave pequeno">O vale vai para a DRE como salário e já abate sozinho do salário do funcionário neste mês.</p>
         </form>
       ) : (
       <form id="form-lanc" onSubmit={salvar}>

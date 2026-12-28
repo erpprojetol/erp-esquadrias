@@ -28,7 +28,7 @@ export const NAVEGACAO: Comando[] = [
   { id: 'n-cprod', titulo: 'Custos da produção (lançar material, tinta, perfil…)', icone: Coins, grupo: 'Ir para', ir: '/producao/custos', atalho: 'g u', modulo: 'custos' },
   { id: 'n-lix', titulo: 'Pedidos e orçamentos excluídos (restaurar)', icone: Building, grupo: 'Ir para', ir: '/pedidos/excluidos', modulo: 'pedidos' },
   { id: 'n-fun', titulo: 'Funcionários (salários, adiantamentos)', icone: Users, grupo: 'Ir para', ir: '/funcionarios', modulo: 'financeiro' },
-  { id: 'n-fol', titulo: 'Fechar folha de pagamento do mês', icone: Users, grupo: 'Ir para', ir: '/funcionarios/folha', modulo: 'financeiro' },
+  { id: 'n-fol', titulo: 'Importar recibos da folha (PDF do contador)', icone: Users, grupo: 'Ir para', ir: '/funcionarios/importar', modulo: 'financeiro' },
   { id: 'n-rp', titulo: 'Relatório por pessoa (cliente, fornecedor, funcionário)', icone: FileText, grupo: 'Ir para', ir: '/financeiro/relatorio-pessoa', modulo: 'financeiro' },
   { id: 'n-ven', titulo: 'Vendas e metas', icone: Target, grupo: 'Ir para', ir: '/vendas', atalho: 'g v', modulo: 'pedidos' },
   { id: 'n-com', titulo: 'Comissões de vendedores', icone: BadgePercent, grupo: 'Ir para', ir: '/financeiro/comissoes', modulo: 'financeiro' },

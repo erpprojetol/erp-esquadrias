@@ -6,11 +6,12 @@ import { registrarAuditoria } from '../auditoria';
 import { ErroNegocio } from '../lib/crud';
 import { cpfValido } from '../lib/documentos';
 import { hojeBR } from '../lib/datas';
+import { categoriasPessoal as categorias, rotuloCompetencia, sincronizarFolha, vencimentoGuias, vencimentoSalario } from '../lib/folha';
 
 /**
- * Funcionários: cadastro simples, adiantamentos e outros pagamentos, e o fechamento da folha do mês.
- * Cada valor vira conta a pagar na categoria do setor (4.01 produção, 5.01 administrativo; benefícios em 5.03),
- * com a competência no mês da folha, para entrar na DRE no mês certo.
+ * Funcionários: cadastro simples, vales e outros pagamentos. O salário de cada mês nasce sozinho (lib/folha.ts)
+ * e o PDF de recibos do contador corrige salários e guias. Cada valor vira conta a pagar na categoria do setor
+ * (4.01 produção, 5.01 administrativo; benefícios em 5.03), com a competência no mês, para entrar na DRE no mês certo.
  */
 
 const AGORA = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
@@ -43,6 +44,7 @@ const esquemaFuncionario = z
     funcao: txt(80),
     setor: z.enum(['producao', 'administrativo']),
     salario_centavos: centavos,
+    dia_pagamento: z.number().int().min(1).max(31).nullish().transform((v) => v ?? null),
     admissao: data.nullish().transform((v) => v || null),
     pix: txt(120),
     telefone: txt(30),
@@ -50,34 +52,6 @@ const esquemaFuncionario = z
     ativo: z.boolean().optional(),
   })
   .strict();
-
-/** 5º dia útil do mês (sem contar sábados e domingos; feriados ficam por conta do ajuste manual). */
-export function quintoDiaUtil(ano: number, mes1a12: number) {
-  let uteis = 0;
-  for (let d = 1; d <= 31; d++) {
-    const dt = new Date(Date.UTC(ano, mes1a12 - 1, d));
-    if (dt.getUTCMonth() !== mes1a12 - 1) break;
-    const dia = dt.getUTCDay();
-    if (dia !== 0 && dia !== 6 && ++uteis === 5) return dt.toISOString().slice(0, 10);
-  }
-  return `${ano}-${String(mes1a12).padStart(2, '0')}-05`;
-}
-
-/** Datas padrão de pagamento da folha da competência AAAA-MM: salário no 5º dia útil, FGTS e INSS dia 20 do mês seguinte. */
-export function vencimentosPadrao(competencia: string) {
-  const [a, m] = competencia.split('-').map(Number);
-  const ano = m === 12 ? a + 1 : a;
-  const mesSeg = m === 12 ? 1 : m + 1;
-  const mm = String(mesSeg).padStart(2, '0');
-  return { salario: quintoDiaUtil(ano, mesSeg), fgts: `${ano}-${mm}-20`, inss: `${ano}-${mm}-20` };
-}
-
-async function categorias(db: D1Database) {
-  const { results } = await db.prepare("SELECT id, codigo FROM plano_contas WHERE codigo IN ('4.01', '5.01', '5.03')").all<{ id: number; codigo: string }>();
-  const m = Object.fromEntries(results.map((r) => [r.codigo, r.id]));
-  if (!m['4.01'] || !m['5.01']) throw new ErroNegocio(400, 'Faltam no plano de contas as categorias 4.01 (mão de obra de produção) e 5.01 (salários administrativos).');
-  return { producao: m['4.01'] as number, administrativo: m['5.01'] as number, beneficio: (m['5.03'] ?? m['5.01']) as number };
-}
 
 const SQL_PAGAMENTOS = `
   SELECT v.id, v.descricao, v.natureza_pessoal, v.valor_centavos, v.pago_centavos, v.saldo_centavos, v.vencimento, v.competencia,
@@ -89,15 +63,22 @@ export const rotasFuncionarios = new Hono<AppEnv>()
 
   .get('/', async (c) => {
     const situacao = c.req.query('situacao') ?? 'ativos';
+    const mesAtual = hojeBR().slice(0, 7);
+    await sincronizarFolha(c.env.DB, mesAtual);
     const { results } = await c.env.DB.prepare(
       `SELECT f.*,
          (SELECT COALESCE(SUM(v.saldo_centavos), 0) FROM v_lancamentos v WHERE v.funcionario_id = f.id AND v.natureza_pessoal = 'adiantamento' AND v.cancelado = 0 AND v.saldo_centavos > 0) AS adiantamentos_abertos_centavos,
-         (SELECT COALESCE(SUM(v.valor_centavos), 0) FROM v_lancamentos v WHERE v.funcionario_id = f.id AND v.natureza_pessoal = 'adiantamento' AND v.cancelado = 0 AND v.folha_id IS NULL
-            AND substr(v.competencia, 1, 7) = strftime('%Y-%m', 'now', '-3 hours')) AS adiantamentos_mes_centavos
+         (SELECT COALESCE(SUM(v.valor_centavos), 0) FROM v_lancamentos v WHERE v.funcionario_id = f.id AND v.natureza_pessoal = 'adiantamento' AND v.cancelado = 0 AND substr(v.competencia, 1, 7) = ?1) AS adiantamentos_mes_centavos,
+         (SELECT v.saldo_centavos FROM v_lancamentos v WHERE v.funcionario_id = f.id AND v.natureza_pessoal = 'salario' AND v.cancelado = 0
+            AND substr(v.competencia, 1, 7) = ?1 ORDER BY v.id DESC LIMIT 1) AS salario_mes_centavos,
+         (SELECT v.vencimento FROM v_lancamentos v WHERE v.funcionario_id = f.id AND v.natureza_pessoal = 'salario' AND v.cancelado = 0
+            AND substr(v.competencia, 1, 7) = ?1 ORDER BY v.id DESC LIMIT 1) AS salario_mes_vencimento
        FROM funcionarios f
        ${situacao === 'todos' ? '' : `WHERE f.ativo = ${situacao === 'inativos' ? 0 : 1}`}
        ORDER BY f.nome`,
-    ).all();
+    )
+      .bind(mesAtual)
+      .all();
     return c.json(results);
   })
 
@@ -116,12 +97,13 @@ export const rotasFuncionarios = new Hono<AppEnv>()
     if (d.cpf && (await db.prepare('SELECT id FROM funcionarios WHERE cpf = ?').bind(d.cpf).first())) throw new ErroNegocio(409, 'Já existe um funcionário com este CPF.');
     const novo = await db
       .prepare(
-        `INSERT INTO funcionarios (nome, cpf, funcao, setor, salario_centavos, admissao, pix, telefone, observacoes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+        `INSERT INTO funcionarios (nome, cpf, funcao, setor, salario_centavos, dia_pagamento, admissao, pix, telefone, observacoes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
       )
-      .bind(d.nome, d.cpf, d.funcao, d.setor, d.salario_centavos, d.admissao, d.pix, d.telefone, d.observacoes)
+      .bind(d.nome, d.cpf, d.funcao, d.setor, d.salario_centavos, d.dia_pagamento, d.admissao, d.pix, d.telefone, d.observacoes)
       .first<{ id: number }>();
     await registrarAuditoria(db, c.get('usuario'), c.req.raw, { acao: 'criar', entidade: 'funcionarios', entidadeId: novo!.id, depois: novo }).run();
+    await sincronizarFolha(db, hojeBR().slice(0, 7), true);
     return c.json(novo, 201);
   })
 
@@ -136,12 +118,13 @@ export const rotasFuncionarios = new Hono<AppEnv>()
     const [, depois] = await db.batch([
       db
         .prepare(
-          `UPDATE funcionarios SET nome = ?, cpf = ?, funcao = ?, setor = ?, salario_centavos = ?, admissao = ?, pix = ?, telefone = ?, observacoes = ?, ativo = ?, atualizado_em = ${AGORA} WHERE id = ?`,
+          `UPDATE funcionarios SET nome = ?, cpf = ?, funcao = ?, setor = ?, salario_centavos = ?, dia_pagamento = ?, admissao = ?, pix = ?, telefone = ?, observacoes = ?, ativo = ?, atualizado_em = ${AGORA} WHERE id = ?`,
         )
-        .bind(d.nome, d.cpf, d.funcao, d.setor, d.salario_centavos, d.admissao, d.pix, d.telefone, d.observacoes, ativo, id),
+        .bind(d.nome, d.cpf, d.funcao, d.setor, d.salario_centavos, d.dia_pagamento, d.admissao, d.pix, d.telefone, d.observacoes, ativo, id),
       db.prepare('SELECT * FROM funcionarios WHERE id = ?').bind(id),
     ]);
     await registrarAuditoria(db, c.get('usuario'), c.req.raw, { acao: 'alterar', entidade: 'funcionarios', entidadeId: id, antes, depois: depois.results[0] }).run();
+    await sincronizarFolha(db, hojeBR().slice(0, 7), true);
     return c.json(depois.results[0]);
   })
 
@@ -188,6 +171,7 @@ export const rotasFuncionarios = new Hono<AppEnv>()
       );
     ops.push(registrarAuditoria(db, u, c.req.raw, { acao: 'lancar_pagamento', entidade: 'funcionarios', entidadeId: id, depois: d }));
     await db.batch(ops);
+    if (d.natureza === 'adiantamento') await sincronizarFolha(db, d.competencia, true);
     return c.json({ ok: true }, 201);
   })
 
@@ -206,167 +190,212 @@ export const rotasFuncionarios = new Hono<AppEnv>()
     return c.json({ ok: true });
   })
 
-  // ---------- Folha do mês ----------
 
-  /** Prévia da folha: funcionários ativos com salário, adiantamentos do mês a descontar e as datas padrão. */
-  .get('/folha/:competencia', async (c) => {
+  // ---------- Folha do mês (automática) ----------
+
+  /** O que a folha do mês já tem no contas a pagar: salários, vales e guias. */
+  .get('/mes/:competencia', async (c) => {
     const competencia = mes.parse(c.req.param('competencia'));
     const db = c.env.DB;
-    const folha = await db.prepare('SELECT * FROM folhas WHERE competencia = ?').bind(competencia).first<{ id: number }>();
-    if (folha) {
-      const { results: itens } = await db
-        .prepare('SELECT i.*, f.nome, f.setor, f.funcao FROM folha_itens i JOIN funcionarios f ON f.id = i.funcionario_id WHERE i.folha_id = ? ORDER BY f.nome')
-        .bind(folha.id)
-        .all();
-      const { results: contas } = await db.prepare(`${SQL_PAGAMENTOS} WHERE v.folha_id = ? ORDER BY v.natureza_pessoal, v.descricao`).bind(folha.id).all<{ pago_centavos: number }>();
-      return c.json({ competencia, fechada: true, folha, itens, contas, algum_pago: contas.some((x) => x.pago_centavos > 0) });
-    }
-    const { results } = await db
-      .prepare(
-        `SELECT f.id AS funcionario_id, f.nome, f.setor, f.funcao, f.salario_centavos,
-           (SELECT COALESCE(SUM(v.valor_centavos), 0) FROM v_lancamentos v
-             WHERE v.funcionario_id = f.id AND v.natureza_pessoal = 'adiantamento' AND v.cancelado = 0 AND v.folha_id IS NULL
-               AND substr(v.competencia, 1, 7) = ?) AS adiantamentos_centavos
-         FROM funcionarios f WHERE f.ativo = 1 ORDER BY f.nome`,
-      )
-      .bind(competencia)
-      .all();
-    return c.json({ competencia, fechada: false, itens: results, vencimentos: vencimentosPadrao(competencia) });
+    await sincronizarFolha(db, competencia);
+    const [contas, recibo] = await db.batch([
+      db
+        .prepare(
+          `${SQL_PAGAMENTOS.replace('v.observacoes', 'v.observacoes, v.origem_pessoal, v.funcionario_id')}
+           WHERE v.natureza_pessoal IN ('salario', 'fgts', 'inss', 'adiantamento') AND v.cancelado = 0 AND substr(v.competencia, 1, 7) = ?
+           ORDER BY v.natureza_pessoal, v.descricao`,
+        )
+        .bind(competencia),
+      db.prepare('SELECT * FROM folhas WHERE competencia = ?').bind(competencia),
+    ]);
+    return c.json({ competencia, contas: contas.results, recibo: recibo.results[0] ?? null });
   })
 
-  /** Fecha a folha: lança o líquido de cada funcionário e as guias de FGTS e INSS no contas a pagar. */
-  .post('/folha/:competencia', async (c) => {
+  /** Dados para conferir a importação do PDF de recibos: funcionários, vales lançados no mês e se o salário já foi pago. */
+  .get('/recibos/:competencia', async (c) => {
+    const competencia = mes.parse(c.req.param('competencia'));
+    const db = c.env.DB;
+    const [funcs, recibo] = await db.batch([
+      db
+        .prepare(
+          `SELECT f.id, f.nome, f.codigo_folha, f.setor, f.salario_centavos, f.ativo, f.dia_pagamento,
+             (SELECT COALESCE(SUM(v.valor_centavos), 0) FROM lancamentos v WHERE v.funcionario_id = f.id AND v.natureza_pessoal = 'adiantamento'
+                AND v.cancelado = 0 AND substr(v.competencia, 1, 7) = ?1) AS vales_centavos,
+             (SELECT COALESCE(SUM(v.pago_centavos), 0) FROM v_lancamentos v WHERE v.funcionario_id = f.id AND v.natureza_pessoal = 'salario'
+                AND v.cancelado = 0 AND substr(v.competencia, 1, 7) = ?1) AS salario_pago_centavos
+           FROM funcionarios f ORDER BY f.ativo DESC, f.nome`,
+        )
+        .bind(competencia),
+      db.prepare('SELECT * FROM folhas WHERE competencia = ?').bind(competencia),
+    ]);
+    return c.json({
+      competencia,
+      funcionarios: funcs.results,
+      importado: recibo.results[0] ?? null,
+      vencimentos: { salario: vencimentoSalario(competencia, null), guias: vencimentoGuias(competencia) },
+    });
+  })
+
+  /**
+   * Lança o que veio no PDF de recibos do contador: o líquido de cada funcionário vira (ou corrige) a conta do salário
+   * do mês, e as guias de FGTS e INSS substituem as estimadas. Funcionários novos são cadastrados na hora.
+   */
+  .post('/recibos/:competencia', async (c) => {
     const competencia = mes.parse(c.req.param('competencia'));
     const d = z
       .object({
         itens: z
           .array(
-            z.object({
-              funcionario_id: z.number().int().positive(),
-              bruto_centavos: centavos,
-              inss_centavos: centavos.default(0),
-              outros_descontos_centavos: centavos.default(0),
-            }),
+            z
+              .object({
+                funcionario_id: z.number().int().positive().nullish(),
+                novo: z
+                  .object({ nome: z.string().trim().min(2).max(120), funcao: txt(80), admissao: data.nullish().transform((v) => v || null), setor: z.enum(['producao', 'administrativo']) })
+                  .nullish(),
+                codigo: z.string().trim().max(20).nullish().transform((v) => v || null),
+                salario_base_centavos: centavos.default(0),
+                bruto_centavos: centavos,
+                liquido_centavos: centavos,
+                inss_centavos: centavos.default(0),
+                vales_centavos: centavos.default(0),
+                fgts_centavos: centavos.default(0),
+              })
+              .refine((i) => i.funcionario_id || i.novo, 'Escolha o funcionário ou cadastre um novo'),
           )
-          .min(1, 'Inclua ao menos um funcionário')
+          .min(1, 'Nenhum funcionário para lançar')
           .max(300),
         fgts_centavos: centavos,
-        inss_guia_centavos: centavos,
+        inss_centavos: centavos,
         vencimento_salario: data,
-        vencimento_fgts: data,
-        vencimento_inss: data,
+        vencimento_guias: data,
+        atualizar_salario: z.boolean().default(true),
       })
       .strict()
       .parse(await c.req.json());
     const db = c.env.DB;
-    if (await db.prepare('SELECT id FROM folhas WHERE competencia = ?').bind(competencia).first()) throw new ErroNegocio(409, 'A folha deste mês já foi fechada.');
+    const u = c.get('usuario');
     const cat = await categorias(db);
-    const [a, m] = competencia.split('-');
-    const rotuloMes = `${m}/${a}`;
+    const rotulo = rotuloCompetencia(competencia);
     const comp = `${competencia}-01`;
+    const avisos: string[] = [];
 
-    // Dados atuais de cada funcionário e os adiantamentos do mês ainda não descontados.
-    const linhas = [];
+    // Funcionários: confere os escolhidos e cadastra os novos.
+    const linhas: { it: (typeof d.itens)[number]; f: { id: number; nome: string; setor: 'producao' | 'administrativo'; funcao: string | null; admissao: string | null } }[] = [];
+    const vistos = new Set<number>();
     for (const it of d.itens) {
-      const f = await db.prepare('SELECT id, nome, setor FROM funcionarios WHERE id = ?').bind(it.funcionario_id).first<{ id: number; nome: string; setor: 'producao' | 'administrativo' }>();
-      if (!f) throw new ErroNegocio(400, 'Funcionário não encontrado.');
-      const adi = await db
-        .prepare(
-          `SELECT id, valor_centavos FROM lancamentos WHERE funcionario_id = ? AND natureza_pessoal = 'adiantamento' AND cancelado = 0 AND folha_id IS NULL AND substr(competencia, 1, 7) = ?`,
-        )
-        .bind(f.id, competencia)
-        .all<{ id: number; valor_centavos: number }>();
-      const adiantamentos = adi.results.reduce((s, x) => s + x.valor_centavos, 0);
-      const liquido = it.bruto_centavos - it.inss_centavos - it.outros_descontos_centavos - adiantamentos;
-      if (liquido < 0) throw new ErroNegocio(400, `O líquido de ${f.nome} ficou negativo. Confira o salário, os descontos e os adiantamentos.`);
-      linhas.push({ ...it, f, adiantamentos, adiantamento_ids: adi.results.map((x) => x.id), liquido });
+      let f;
+      if (it.funcionario_id) {
+        f = await db.prepare('SELECT id, nome, setor, funcao, admissao FROM funcionarios WHERE id = ?').bind(it.funcionario_id).first<(typeof linhas)[number]['f']>();
+        if (!f) throw new ErroNegocio(400, 'Funcionário não encontrado.');
+      } else {
+        const n = it.novo!;
+        f = await db
+          .prepare(
+            `INSERT INTO funcionarios (nome, funcao, setor, salario_centavos, admissao, codigo_folha) VALUES (?, ?, ?, ?, ?, ?)
+             RETURNING id, nome, setor, funcao, admissao`,
+          )
+          .bind(n.nome, n.funcao, n.setor, it.salario_base_centavos, n.admissao, it.codigo)
+          .first<(typeof linhas)[number]['f']>();
+        await registrarAuditoria(db, u, c.req.raw, { acao: 'criar', entidade: 'funcionarios', entidadeId: f!.id, depois: { ...n, origem: 'recibo do contador' } }).run();
+      }
+      if (vistos.has(f!.id)) throw new ErroNegocio(400, `${f!.nome} aparece duas vezes na importação.`);
+      vistos.add(f!.id);
+      linhas.push({ it, f: f! });
     }
 
-    const bruto = linhas.reduce((s, l) => s + l.bruto_centavos, 0);
-    const liquidoTotal = linhas.reduce((s, l) => s + l.liquido, 0);
-    const u = c.get('usuario');
-    const r = await db
-      .prepare('INSERT INTO folhas (competencia, bruto_centavos, liquido_centavos, fgts_centavos, inss_centavos, usuario_id) VALUES (?, ?, ?, ?, ?, ?) RETURNING id')
-      .bind(competencia, bruto, liquidoTotal, d.fgts_centavos, d.inss_guia_centavos, u.id)
+    // Registro da importação (uma por mês; importar de novo substitui).
+    const bruto = linhas.reduce((s, l) => s + l.it.bruto_centavos, 0);
+    const liquido = linhas.reduce((s, l) => s + l.it.liquido_centavos, 0);
+    const folha = await db
+      .prepare(
+        `INSERT INTO folhas (competencia, bruto_centavos, liquido_centavos, fgts_centavos, inss_centavos, usuario_id) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (competencia) DO UPDATE SET bruto_centavos = excluded.bruto_centavos, liquido_centavos = excluded.liquido_centavos,
+           fgts_centavos = excluded.fgts_centavos, inss_centavos = excluded.inss_centavos, usuario_id = excluded.usuario_id, criado_em = ${AGORA}
+         RETURNING id`,
+      )
+      .bind(competencia, bruto, liquido, d.fgts_centavos, d.inss_centavos, u.id)
       .first<{ id: number }>();
-    const folhaId = r!.id;
+    const folhaId = folha!.id;
 
-    // Guias divididas pelo setor (proporcional ao bruto), para cada parte cair na linha certa da DRE.
-    const brutoSetor = { producao: 0, administrativo: 0 };
-    for (const l of linhas) brutoSetor[l.f.setor] += l.bruto_centavos;
-    const dividir = (total: number) => {
-      const prod = bruto ? Math.round((total * brutoSetor.producao) / bruto) : total;
-      return { producao: prod, administrativo: total - prod };
-    };
-    const lancar = (descricao: string, categoria: number, valor: number, venc: string, natureza: string, funcionario: number | null) =>
+    const { results: existentes } = await db
+      .prepare(
+        `SELECT id, funcionario_id, natureza_pessoal, valor_centavos, pago_centavos, cancelado, motivo_cancelamento, origem_pessoal
+         FROM v_lancamentos WHERE natureza_pessoal IN ('salario', 'fgts', 'inss') AND substr(competencia, 1, 7) = ? ORDER BY cancelado, id`,
+      )
+      .bind(competencia)
+      .all<{ id: number; funcionario_id: number | null; natureza_pessoal: string; valor_centavos: number; pago_centavos: number; cancelado: number; motivo_cancelamento: string | null; origem_pessoal: string | null }>();
+
+    const ops: D1PreparedStatement[] = [db.prepare('DELETE FROM folha_itens WHERE folha_id = ?').bind(folhaId)];
+    const inserir = (descricao: string, categoria: number, valor: number, venc: string, natureza: string, funcionario: number | null) =>
       db
         .prepare(
-          `INSERT INTO lancamentos (tipo, descricao, categoria_id, valor_centavos, vencimento, competencia, funcionario_id, folha_id, natureza_pessoal, grupo)
-           VALUES ('pagar', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO lancamentos (tipo, descricao, categoria_id, valor_centavos, vencimento, competencia, funcionario_id, folha_id, natureza_pessoal, grupo, origem_pessoal)
+           VALUES ('pagar', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'recibo')`,
         )
         .bind(descricao, categoria, valor, venc, comp, funcionario, folhaId, natureza, `folha-${competencia}`);
 
-    const ops: D1PreparedStatement[] = [];
-    for (const l of linhas) {
+    for (const { it, f } of linhas) {
+      const outros = Math.max(0, it.bruto_centavos - it.liquido_centavos - it.inss_centavos - it.vales_centavos);
       ops.push(
         db
           .prepare(
             `INSERT INTO folha_itens (folha_id, funcionario_id, bruto_centavos, inss_centavos, outros_descontos_centavos, adiantamentos_centavos, liquido_centavos)
              VALUES (?, ?, ?, ?, ?, ?, ?)`,
           )
-          .bind(folhaId, l.f.id, l.bruto_centavos, l.inss_centavos, l.outros_descontos_centavos, l.adiantamentos, l.liquido),
+          .bind(folhaId, f.id, it.bruto_centavos, it.inss_centavos, outros, it.vales_centavos, it.liquido_centavos),
+        db
+          .prepare(
+            `UPDATE funcionarios SET codigo_folha = COALESCE(?, codigo_folha), funcao = COALESCE(funcao, ?), admissao = COALESCE(admissao, ?),
+               salario_centavos = CASE WHEN ? > 0 THEN ? ELSE salario_centavos END, atualizado_em = ${AGORA} WHERE id = ?`,
+          )
+          .bind(it.codigo, it.novo?.funcao ?? null, it.novo?.admissao ?? null, d.atualizar_salario ? it.salario_base_centavos : 0, it.salario_base_centavos, f.id),
       );
-      if (l.liquido > 0) ops.push(lancar(`Salário ${rotuloMes} · ${l.f.nome}`, cat[l.f.setor], l.liquido, d.vencimento_salario, 'salario', l.f.id));
-      if (l.adiantamento_ids.length)
-        ops.push(db.prepare(`UPDATE lancamentos SET folha_id = ? WHERE id IN (${l.adiantamento_ids.map(() => '?').join(',')})`).bind(folhaId, ...l.adiantamento_ids));
+      const doFunc = existentes.filter((e) => e.natureza_pessoal === 'salario' && e.funcionario_id === f.id);
+      if (doFunc.some((e) => e.pago_centavos > 0 && !e.cancelado)) {
+        avisos.push(`O salário de ${f.nome} já tinha pagamento registrado; não foi alterado.`);
+        continue;
+      }
+      const descricao = `Salário ${rotulo} · ${f.nome}`;
+      const [principal, ...resto] = doFunc;
+      for (const e of resto)
+        if (!e.cancelado) ops.push(db.prepare(`UPDATE lancamentos SET cancelado = 1, motivo_cancelamento = 'Substituído pelo recibo do contador', atualizado_em = ${AGORA} WHERE id = ?`).bind(e.id));
+      if (principal && it.liquido_centavos > 0)
+        ops.push(
+          db
+            .prepare(
+              `UPDATE lancamentos SET valor_centavos = ?, vencimento = ?, descricao = ?, categoria_id = ?, folha_id = ?, origem_pessoal = 'recibo',
+                 cancelado = 0, motivo_cancelamento = NULL, atualizado_em = ${AGORA} WHERE id = ?`,
+            )
+            .bind(it.liquido_centavos, d.vencimento_salario, descricao, cat[f.setor], folhaId, principal.id),
+        );
+      else if (principal)
+        ops.push(db.prepare(`UPDATE lancamentos SET cancelado = 1, motivo_cancelamento = 'Recibo do contador sem valor a pagar', origem_pessoal = 'recibo', atualizado_em = ${AGORA} WHERE id = ?`).bind(principal.id));
+      else if (it.liquido_centavos > 0) ops.push(inserir(descricao, cat[f.setor], it.liquido_centavos, d.vencimento_salario, 'salario', f.id));
     }
-    for (const [setor, valor] of Object.entries(dividir(d.fgts_centavos)) as ['producao' | 'administrativo', number][])
-      if (valor > 0) ops.push(lancar(`FGTS ${rotuloMes}${brutoSetor.administrativo && brutoSetor.producao ? ` · ${setor === 'producao' ? 'produção' : 'administrativo'}` : ''}`, cat[setor], valor, d.vencimento_fgts, 'fgts', null));
-    for (const [setor, valor] of Object.entries(dividir(d.inss_guia_centavos)) as ['producao' | 'administrativo', number][])
-      if (valor > 0) ops.push(lancar(`INSS ${rotuloMes}${brutoSetor.administrativo && brutoSetor.producao ? ` · ${setor === 'producao' ? 'produção' : 'administrativo'}` : ''}`, cat[setor], valor, d.vencimento_inss, 'inss', null));
-    ops.push(registrarAuditoria(db, u, c.req.raw, { acao: 'fechar_folha', entidade: 'folhas', entidadeId: folhaId, depois: { competencia, ...d } }));
-    try {
-      await db.batch(ops);
-    } catch (e) {
-      await db.prepare('DELETE FROM folhas WHERE id = ?').bind(folhaId).run();
-      throw e;
+
+    // Guias: as estimadas (ou de uma importação anterior) que não foram pagas saem; entram as do recibo, divididas por setor.
+    const brutoSetor = { producao: 0, administrativo: 0 };
+    for (const l of linhas) brutoSetor[l.f.setor] += l.it.bruto_centavos;
+    const dividir = (total: number) => {
+      const prod = bruto ? Math.round((total * brutoSetor.producao) / bruto) : total;
+      return { producao: prod, administrativo: total - prod };
+    };
+    for (const [natureza, total] of [['fgts', d.fgts_centavos], ['inss', d.inss_centavos]] as const) {
+      const guias = existentes.filter((e) => e.natureza_pessoal === natureza && !e.cancelado);
+      if (guias.some((e) => e.pago_centavos > 0)) {
+        avisos.push(`A guia de ${natureza.toUpperCase()} de ${rotulo} já tinha pagamento registrado; confira o valor em Lançamentos.`);
+        continue;
+      }
+      for (const e of guias) ops.push(db.prepare(`UPDATE lancamentos SET cancelado = 1, motivo_cancelamento = 'Substituído pelo recibo do contador', atualizado_em = ${AGORA} WHERE id = ?`).bind(e.id));
+      const partes = dividir(total);
+      const dois = partes.producao > 0 && partes.administrativo > 0;
+      for (const setor of ['producao', 'administrativo'] as const)
+        if (partes[setor] > 0)
+          ops.push(inserir(`${natureza.toUpperCase()} ${rotulo}${dois ? ` · ${setor === 'producao' ? 'produção' : 'escritório'}` : ''}`, cat[setor], partes[setor], d.vencimento_guias, natureza, null));
     }
-    return c.json({ ok: true, folha_id: folhaId, liquido_centavos: liquidoTotal }, 201);
-  })
-
-  /** Reabre a folha (apaga o que ela lançou), se nada tiver sido pago ainda. Os adiantamentos voltam a ficar pendentes. */
-  .delete('/folha/:competencia', async (c) => {
-    const competencia = mes.parse(c.req.param('competencia'));
-    const db = c.env.DB;
-    const folha = await db.prepare('SELECT * FROM folhas WHERE competencia = ?').bind(competencia).first<{ id: number }>();
-    if (!folha) throw new ErroNegocio(404, 'Folha não encontrada.');
-    const pago = await db
-      .prepare("SELECT COUNT(*) AS n FROM v_lancamentos WHERE folha_id = ? AND natureza_pessoal <> 'adiantamento' AND pago_centavos > 0")
-      .bind(folha.id)
-      .first<{ n: number }>();
-    if (pago!.n) throw new ErroNegocio(400, 'Algum salário ou guia desta folha já foi pago. Estorne o pagamento antes de reabrir.');
-    const { results: lancs } = await db.prepare("SELECT * FROM lancamentos WHERE folha_id = ? AND natureza_pessoal <> 'adiantamento'").bind(folha.id).all();
-    await db.batch([
-      registrarAuditoria(db, c.get('usuario'), c.req.raw, { acao: 'reabrir_folha', entidade: 'folhas', entidadeId: folha.id, antes: { folha, lancamentos: lancs } }),
-      // Com pagamento estornado não dá para apagar: fica cancelado.
-      db
-        .prepare(
-          `UPDATE lancamentos SET cancelado = 1, motivo_cancelamento = 'Folha reaberta', folha_id = NULL, atualizado_em = ${AGORA}
-           WHERE folha_id = ? AND natureza_pessoal <> 'adiantamento' AND id IN (SELECT lancamento_id FROM baixas)`,
-        )
-        .bind(folha.id),
-      db.prepare("DELETE FROM lancamentos WHERE folha_id = ? AND natureza_pessoal <> 'adiantamento'").bind(folha.id),
-      db.prepare('UPDATE lancamentos SET folha_id = NULL WHERE folha_id = ?').bind(folha.id),
-      db.prepare('DELETE FROM folha_itens WHERE folha_id = ?').bind(folha.id),
-      db.prepare('DELETE FROM folhas WHERE id = ?').bind(folha.id),
-    ]);
-    return c.json({ ok: true });
-  })
-
-  /** Lista das folhas fechadas. */
-  .get('/folhas', async (c) => {
-    const { results } = await c.env.DB.prepare(
-      `SELECT fo.*, (SELECT COUNT(*) FROM folha_itens i WHERE i.folha_id = fo.id) AS funcionarios FROM folhas fo ORDER BY fo.competencia DESC LIMIT 36`,
-    ).all();
-    return c.json({ folhas: results, hoje: hojeBR() });
+    ops.push(registrarAuditoria(db, u, c.req.raw, { acao: 'importar_recibos', entidade: 'folhas', entidadeId: folhaId, depois: { competencia, ...d } }));
+    await db.batch(ops);
+    // Funcionários novos já ganham o salário automático do mês atual.
+    await sincronizarFolha(db, hojeBR().slice(0, 7), true);
+    return c.json({ ok: true, folha_id: folhaId, liquido_centavos: liquido, avisos }, 201);
   });

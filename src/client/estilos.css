@@ -942,3 +942,60 @@ label.campo-valor input { flex: 1; min-width: 0; width: 100%; }
 .cr-linha { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; }
 .cr-acoes { display: flex; gap: 0.4rem; }
 div.campo { display: flex; flex-direction: column; gap: 5px; font-size: 0.82rem; font-weight: 500; color: var(--texto-2); }
+
+/* ---------- Folha automática e importação de recibos ---------- */
+.func-linha { grid-template-columns: minmax(0, 1fr) 120px 120px 130px auto; }
+.resumo-folha { margin-bottom: 1rem; }
+.resumo-folha-topo { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.8rem; }
+.resumo-folha-topo .seletor-mes { display: flex; gap: 0.3rem; }
+.resumo-folha-topo h2 { margin: 0; font-size: 1.05rem; min-width: 210px; text-align: center; }
+.resumo-folha-topo .icone:disabled { opacity: 0.3; cursor: default; }
+.resumo-folha-numeros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; }
+.resumo-folha-numeros > div { display: grid; gap: 0.1rem; padding: 0.7rem 0.85rem; border: 1px solid var(--borda); border-radius: var(--raio-p); background: var(--fundo); min-width: 0; }
+.resumo-folha-numeros strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.resumo-folha-numeros small { color: var(--suave); font-size: 0.78rem; display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+.etiqueta-folha { display: inline-flex; align-items: center; gap: 4px; font-size: 0.72rem; font-weight: 600; padding: 1px 8px; border-radius: 99px; border: 1px solid; white-space: nowrap; }
+.etiqueta-folha.estimado { background: var(--alerta-fundo); color: var(--alerta); border-color: #fde68a; }
+.etiqueta-folha.ok { background: var(--ok-fundo); color: var(--ok); border-color: #bbf7d0; }
+.zona-pdf { display: grid; justify-items: center; gap: 0.5rem; padding: 3rem 1.5rem; text-align: center; border: 2px dashed var(--borda); cursor: pointer; color: var(--texto-2); transition: border-color 0.15s, background 0.15s; }
+.zona-pdf:hover { border-color: var(--primaria, #2563eb); background: var(--fundo); }
+.zona-pdf.lendo { opacity: 0.7; cursor: progress; }
+.zona-pdf strong { font-size: 1.1rem; color: var(--texto); }
+.lista-recibos { display: grid; gap: 0.5rem; margin: 0.6rem 0 0.9rem; }
+.recibo-linha { display: grid; grid-template-columns: minmax(0, 1fr) 260px 170px; gap: 0.9rem; align-items: center; padding: 0.7rem 0.85rem; border: 1px solid var(--borda); border-radius: var(--raio-p); }
+.recibo-linha.fora { opacity: 0.55; grid-template-columns: minmax(0, 1fr) 260px; }
+.recibo-quem { display: grid; gap: 0.15rem; min-width: 0; }
+.recibo-escolha, .recibo-valor { margin: 0; display: grid; gap: 0.3rem; }
+.recibo-escolha > span, .recibo-valor > span:first-child { font-size: 0.75rem; color: var(--suave); }
+.texto-alerta { color: var(--alerta); display: flex; gap: 0.3rem; align-items: flex-start; }
+.texto-alerta svg { flex: none; margin-top: 2px; }
+.barra-final { position: sticky; bottom: 0; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding: 0.85rem 1rem; background: var(--cartao, #fff); border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06); z-index: 5; }
+.barra-final > div { display: grid; }
+.barra-final strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+@media screen and (max-width: 900px) {
+  .resumo-folha-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .func-linha { grid-template-columns: 1fr 1fr; }
+  .recibo-linha, .recibo-linha.fora { grid-template-columns: 1fr; gap: 0.55rem; }
+}
+@media screen and (max-width: 520px) {
+  .resumo-folha-topo h2 { min-width: 0; font-size: 0.98rem; }
+  .resumo-folha-numeros strong { font-size: 1.02rem; }
+  .barra-final { position: static; }
+  .barra-final button { flex: 1; }
+}
+.func-nome small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.func-nome > span:last-child { min-width: 0; }
+@media screen and (max-width: 520px) {
+  .resumo-folha-topo .seletor-mes { width: 100%; justify-content: space-between; }
+  .resumo-folha-topo h2 { white-space: nowrap; flex: 1; }
+}
+.resumo-folha-topo .etiqueta-folha { flex: none; }
+@media screen and (max-width: 520px) {
+  .resumo-folha-topo h2 { font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .resumo-folha-topo .seletor-mes .icone { flex: none; }
+}
+@media screen and (max-width: 900px) {
+  .resumo-folha-topo { display: flex !important; }
+  .resumo-folha-topo .seletor-mes { display: flex !important; width: 100%; }
+  .resumo-folha-topo .seletor-mes .icone { width: 36px !important; flex: none; }
+}

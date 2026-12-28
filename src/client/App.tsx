@@ -22,7 +22,7 @@ import { Comissoes } from './paginas/financeiro/Comissoes';
 import { RelatorioPessoa } from './paginas/financeiro/RelatorioPessoa';
 import { Vendas } from './paginas/gestao/Vendas';
 import { Excluidos } from './paginas/vendas/Excluidos';
-import { FolhaMes, FuncionarioDetalhe, Funcionarios } from './paginas/financeiro/Funcionarios';
+import { FuncionarioDetalhe, Funcionarios, ImportarRecibos } from './paginas/financeiro/Funcionarios';
 import { ContasBancarias } from './paginas/financeiro/Contas';
 import { CustoPedido, CustosPedidos } from './paginas/gestao/Custos';
 import { PaginaCustosProducao } from './paginas/gestao/CustosProducao';
@@ -237,7 +237,8 @@ function Casca({ aoSair }: { aoSair: () => void }) {
               <Route path="/vendas" element={<Vendas />} />
               <Route path="/pedidos/excluidos" element={<Excluidos />} />
               <Route path="/funcionarios" element={<Funcionarios />} />
-              <Route path="/funcionarios/folha" element={<FolhaMes />} />
+              <Route path="/funcionarios/folha" element={<Navigate to="/funcionarios" replace />} />
+              <Route path="/funcionarios/importar" element={<ImportarRecibos />} />
               <Route path="/funcionarios/:id" element={<FuncionarioDetalhe />} />
               <Route path="/financeiro/contas" element={<ContasBancarias />} />
             </>
